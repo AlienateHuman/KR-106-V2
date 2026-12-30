@@ -6,6 +6,8 @@
 by Karl LaRocca and contributors.** Modified by Nosfeicon on 28 and 29 December 2026: new panels and controls, same sound engine.
 It is not an official Ultramaster release. See [MODIFICATIONS.md](MODIFICATIONS.md).
 
+Downloads, source code and problem reports for KR-106 V2: <https://github.com/AlienateHuman/KR-106-V2>
+
 A synthesizer plugin emulating the Roland Juno-6, Juno-60, and Juno-106, built with [JUCE](https://juce.com/).
 
 ![KR-106 V2, 1982 panel](docs/kr106-v2-1982.png)

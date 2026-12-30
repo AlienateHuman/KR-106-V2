@@ -3,7 +3,8 @@
 KR-106 V2 is a **modified version** of [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106)
 v2.5.13 (commit `bc15caee`, 7 May 2026) by Karl LaRocca and contributors.
 Modified by Nosfeicon on 28 and 29 December 2026. It is not an official Ultramaster release.
-Please do not report KR-106 V2 problems to the original project.
+Please do not report KR-106 V2 problems to the original project; report them at
+<https://github.com/AlienateHuman/KR-106-V2/issues>.
 Tested only on Windows 11 (64-bit), as a VST3 in REAPER.
 
 Like the original, it is licensed under the [GNU GPL v3](LICENSE), without any warranty.

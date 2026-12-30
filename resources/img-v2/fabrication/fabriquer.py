@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageEnhance
 S=4; SS=2; W,H=940,224
-POLICE='C:/Windows/Fonts/bahnschrift.ttf'   # police Windows : à remplacer par une police libre avant partage
+POLICE='C:/Windows/Fonts/bahnschrift.ttf'   # police Windows ; fabriquer_plugin.py la remplace par une police libre
 src=lambda n: Image.open(f'sources/{n}.png').convert('RGB')
 def save(im,n): im.save(f'pieces/{n}.png',optimize=True)
 def masque(size,r):
