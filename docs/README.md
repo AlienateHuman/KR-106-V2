@@ -1,7 +1,7 @@
 # KR-106 V2
 
 **Modified version of [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106) v2.5.13 by Karl LaRocca
-and contributors. Modified by Nosfeicon on 28 and 29 December 2026.** Not an official Ultramaster release. Details: MODIFICATIONS.md.
+and contributors. Modified by Nosfeicon on 28 to 30 December 2026.** Not an official Ultramaster release. Details: MODIFICATIONS.md.
 
 A virtual analog synthesizer inspired by the Roland Juno polysynths, with DSP calibrated from hardware measurements, firmware analysis, and factory schematics. 6-voice polyphonic. Free and open source (GPL3).
 

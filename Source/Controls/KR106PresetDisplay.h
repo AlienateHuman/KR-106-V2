@@ -417,7 +417,8 @@ public:
 
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& wheel) override
     {
-        if (!mProcessor) return;
+        // Power off hides the name: the wheel must not change the sound unseen
+        if (!mProcessor || mProcessor->getParam(kPower)->getValue() <= 0.5f) return;
         if (wheel.deltaY > 0.f)
             changePreset(1);
         else if (wheel.deltaY < 0.f)

@@ -9,7 +9,7 @@ code=open('fabriquer.py',encoding='utf-8').read()
 def change(a,b):
     global code
     assert code.count(a)==1,(a,code.count(a)); code=code.replace(a,b)
-change("POLICE='C:/Windows/Fonts/bahnschrift.ttf'","POLICE='police/mona-sans-var.woff2'")
+change("POLICE='C:/Windows/Fonts/bahnschrift.ttf'","POLICE='police/pane-sans-var.woff2'")
 change("f.set_variation_by_axes([w,75])","f.set_variation_by_axes([75,min(900,w+GRAS)])")   # axes de Mona Sans : largeur, graisse
 change("round(t*S*SS)","round(t*S*SS*TAILLE)")
 change("if bool(g)==fort: rect(","if False: rect(")   # même nombre de tirages de grain : le reste de l'image ne bouge pas

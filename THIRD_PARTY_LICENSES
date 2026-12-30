@@ -488,7 +488,9 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
-Mona Sans font (used to draw the panel lettering, not embedded)
+Mona Sans font (used to draw the panel lettering, not embedded).
+The file shipped here is a Latin subset, renamed "Pane Sans" because it is a
+modified version and "Mona" is a Reserved Font Name. Glyphs are unchanged.
 ---------------------------------------------------------------
 https://github.com/github/mona-sans
 

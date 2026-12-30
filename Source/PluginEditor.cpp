@@ -14,6 +14,55 @@ static void dbgResize(const juce::String& msg)
 static void dbgResize(const juce::String&) {}
 #endif
 
+float KR106Editor::fitScale(float wanted, juce::Rectangle<int> area)
+{
+    if (area.isEmpty()) return wanted; // aucun ecran connu : ne rien changer
+    const float room = juce::jmin(area.getWidth() / static_cast<float>(kBaseWidth),
+                                  area.getHeight() / static_cast<float>(kBaseHeight));
+    if (wanted <= room) return wanted;
+    for (float preset : { 3.f, 2.f, 1.5f })
+        if (preset <= room) return preset;
+    return 1.f;
+}
+
+// Zone utile de l'ecran qui contient ce point.
+static juce::Rectangle<int> screenAreaAt(juce::Point<int> point)
+{
+    auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForPoint(point);
+    return display != nullptr ? display->userArea : juce::Rectangle<int>();
+}
+
+float KR106Editor::fitOnScreen(float wanted) const
+{
+    // Not on screen yet: best guess is the screen under the mouse, without any host scaling
+    if (!isShowing())
+        return fitScale(wanted, screenAreaAt(juce::Desktop::getMousePosition()));
+
+    // On screen: the display really showing the window. A plugin's display area is in the host's pixels,
+    // while our own size is multiplied by the host's scaling, so measure that factor and divide by it.
+    const auto onScreen = getScreenBounds();
+    auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(onScreen);
+    if (display == nullptr || getWidth() <= 0) return wanted;
+    const float hostScale = static_cast<float>(onScreen.getWidth()) / static_cast<float>(getWidth());
+    return fitScale(wanted, { 0, 0, static_cast<int>(display->userArea.getWidth() / hostScale),
+                                    static_cast<int>(display->userArea.getHeight() / hostScale) });
+}
+
+void KR106Editor::showScale(float s)
+{
+    mUIScale = mShownScale = s;
+    mInternalResize = true;
+    setSize(juce::roundToInt(kBaseWidth * s),
+            juce::roundToInt(kBaseHeight * s));
+    mInternalResize = false;
+}
+
+void KR106Editor::setScaleFactor(float newScale)
+{
+    juce::AudioProcessorEditor::setScaleFactor(newScale);
+    mFitPending = true; // not here: the VST3 wrapper restores the previous size right after this call
+}
+
 KR106Editor::KR106Editor(KR106AudioProcessor& p)
     : AudioProcessorEditor(p), mProcessor(p)
 {
@@ -241,12 +290,9 @@ KR106Editor::KR106Editor(KR106AudioProcessor& p)
     // setSize calls won't propagate. The size we set here is what Logic uses
     // for the lifetime of the window.
     float savedScale = mProcessor.mUIScale > 0.f ? mProcessor.mUIScale : mUIScale;
-    mUIScale = savedScale;
-
-    mInternalResize = true;
-    setSize(juce::roundToInt(kBaseWidth * savedScale),
-            juce::roundToInt(kBaseHeight * savedScale));
-    mInternalResize = false;
+    // Never open wider or taller than the screen. Only the displayed size
+    // shrinks: the saved preference is kept. Checked again once on screen.
+    showScale(fitOnScreen(savedScale));
 
     // Now enable host drag-resize. Lock aspect ratio so the UI scales uniformly.
     // Host provides resize handles for VST3/AU/LV2/CLAP/standalone.
@@ -313,10 +359,7 @@ void KR106Editor::applyScale(float s, bool resizeWindow)
     mProcessor.mUIScale = s;
     if (resizeWindow)
     {
-        mInternalResize = true;
-        setSize(juce::roundToInt(kBaseWidth * s),
-                juce::roundToInt(kBaseHeight * s));
-        mInternalResize = false;
+        showScale(s);
     }
     else
     {
@@ -385,12 +428,17 @@ void KR106Editor::showSettingsMenu()
     items.push_back(KR106MenuItem::makeAction(41, "Keyboard Shortcuts"));
     // items.push_back(KR106MenuItem::item(42, "Click Debug Mode",          true, mClickDebugEnabled));
 
+    // Grey out the sizes that would not fit on the screen showing the window
+    int row = 0;
+    for (float s : { 1.f, 1.5f, 2.f, 3.f })
+        items[static_cast<size_t>(row++)].enabled = fitOnScreen(s) == s;
+
     mSettingsMenu = std::make_unique<KR106MenuSheet>(std::move(items), mMenuTypeface,
         [this](int r)
         {
             if (r == 0) { mSettingsMenu.reset(); return; }
             float s = r == 1 ? 1.f : r == 2 ? 1.5f : r == 3 ? 2.f : r == 4 ? 3.f : 0.f;
-            if (s > 0.f && s != mUIScale)
+            if (s > 0.f && (s != mUIScale || s != mProcessor.mUIScale))
                 applyScale(s);
             // Voice count and oversample: set via parameter system
             int voices = r == 10 ? 6 : r == 11 ? 8 : r == 12 ? 10 : 0;
@@ -783,6 +831,15 @@ void KR106Editor::paint(juce::Graphics& g)
 
 void KR106Editor::timerCallback()
 {
+    if (mFitPending && isShowing())
+    {
+        mFitPending = false;
+        // A size the host set since we opened is kept, unless it does not fit
+        const bool ours = mUIScale == mShownScale && mProcessor.mUIScale > 0.f;
+        const float fit = fitOnScreen(ours ? mProcessor.mUIScale : mUIScale);
+        if (fit != mUIScale) showScale(fit);
+    }
+
     if (mSkin.draft && juce::Time::getMillisecondCounter() - mLastResize > 150)
     {
         mSkin.draft = false;

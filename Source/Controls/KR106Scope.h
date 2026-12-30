@@ -1268,7 +1268,7 @@ private:
         traceStr("KR-106 V2", cx, h * 0.12f, titleH);
         traceStr("MODIFIED FROM", cx, h * 0.38f, h * 0.10f);
         traceStr("ULTRAMASTER", cx, h * 0.55f, h * 0.10f);
-        juce::String ver = juce::String("V") + JucePlugin_VersionString + " 2026-12-29";
+        juce::String ver = juce::String("V") + JucePlugin_VersionString + " 2026-12-30";
         traceStr(ver.toRawUTF8(), cx, h * 0.72f, h * 0.10f);
     }
 

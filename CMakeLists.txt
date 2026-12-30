@@ -11,7 +11,7 @@ option(KR106_COPY_AFTER_BUILD "Copy plugins to system directories after build" O
 
 # KR-106 V2 is a modified version of Ultramaster KR-106 (see MODIFICATIONS.md).
 # Keep the two plugin codes: hosts use them to find the plugin again in saved projects.
-set(KR106_COPYRIGHT "Based on Ultramaster KR-106, Copyright 2026 Karl LaRocca and contributors. Modified 2026-12-29 by Nosfeicon. GNU GPL v3, no warranty.")
+set(KR106_COPYRIGHT "Based on Ultramaster KR-106, Copyright 2026 Karl LaRocca and contributors. Modified 2026-12-30 by Nosfeicon. GNU GPL v3, no warranty.")
 
 juce_add_plugin(KR106
     COMPANY_NAME "Nosfeicon"

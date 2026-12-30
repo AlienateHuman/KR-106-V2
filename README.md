@@ -3,7 +3,7 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
 **This is a modified version of [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106) v2.5.13
-by Karl LaRocca and contributors.** Modified by Nosfeicon on 28 and 29 December 2026: new panels and controls, same sound engine.
+by Karl LaRocca and contributors.** Modified by Nosfeicon on 28 to 30 December 2026: new panels and controls, same sound engine.
 It is not an official Ultramaster release. See [MODIFICATIONS.md](MODIFICATIONS.md).
 
 Downloads, source code and problem reports for KR-106 V2: <https://github.com/AlienateHuman/KR-106-V2>
@@ -40,6 +40,8 @@ original, but this was not tested, nor were other hosts. AU, LV2, CLAP and Stand
 - New sliders, buttons, switches, knobs, lights and keys. Menus and dialogs use matching colours.
 - Clicking the slot of a slider moves the handle there.
 - A sound bank loaded from another folder is copied to the KR-106 V2 folder first. That file is never written to.
+- The window no longer opens, or lets you choose a size, wider or taller than the screen (the host's own frame is not counted).
+- With POWER off, the mouse wheel over the hidden sound name no longer changes the sound.
 - With the switch on 60, reopening a project now gives back the saved VCF FREQ and HPF. In the original, VCF FREQ changes
   at each reopening, and an HPF on its second position goes back to the first. Projects already saved with changed values keep them.
 
@@ -47,14 +49,9 @@ The sound engine, the factory sounds and the parameters are unchanged: 297 of 29
 for bit on Windows x64. The other one is a reopened project with the switch on 60, which the fix above changes on purpose.
 The full list is in [MODIFICATIONS.md](MODIFICATIONS.md).
 
-## Known problems
+## Problems
 
-The first one comes from the original and is not fixed here:
-
-- The window can open wider than a small screen. Choose a smaller size in the settings menu (gear icon).
-- With POWER off, the sound name is hidden, but the mouse wheel over it still changes the sound.
-
-Found something else? [Open an issue here](../../issues), not in the original project.
+Found something? [Open an issue here](../../issues), not in the original project.
 
 ## Documentation
 

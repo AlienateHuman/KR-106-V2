@@ -5,8 +5,9 @@ Demandes envoyees : fabrication/prompt-pieces.txt.
 
 Textes des facades : police Mona Sans 2.000 (GitHub), licence SIL Open Font License 1.1.
 Source officielle : https://github.com/github/mona-sans (licence relue le 2026-12-29).
-Fichier utilise : mona-sans-var.woff2 (sous-ensemble latin de Google Fonts),
-SHA-256 ee160ac40431983dc9d49e42799769d779ec164419805cae6ac7e3158dfd2ad2.
+Fichier utilise : pane-sans-var.woff2 (sous-ensemble latin de Mona Sans distribue par Google Fonts,
+renomme "Pane Sans" : version modifiee, "Mona" etant un nom reserve ; dessins inchanges),
+SHA-256 15f77001615317ab61c5974ea950854616f76dbf665757e3b11a02ccd6afa779.
 La police elle-meme n'est pas dans le plugin : seulement des images de texte.
 
 Pieces : boutons, leviers, molettes, bouton rond, POWER et touches noires ont leur ombre dans l'image

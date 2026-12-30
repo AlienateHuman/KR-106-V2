@@ -356,6 +356,16 @@ static void testMouse(KR106AudioProcessor& proc, const juce::File& out)
     }
     m.click(913, 76); run(2, { juce::MidiMessage::noteOff(1, 48), juce::MidiMessage::noteOff(1, 55) });
     m.click(53, 49); check(get(kPower) == 0.f, "POWER eteint"); partial("eteint");
+    KR106PresetDisplay* nameBox = nullptr;
+    for (auto* ch : content.getChildren())
+        if (auto* d = dynamic_cast<KR106PresetDisplay*>(ch)) nameBox = d;
+    const auto onName = nameBox != nullptr ? nameBox->getBounds().getCentre().toFloat() : juce::Point<float>();
+    const int program = proc.getCurrentProgram();
+    m.wheel(onName.x, onName.y, 0.1f); m.wheel(onName.x, onName.y, -0.1f); m.wheel(onName.x, onName.y, -0.1f); pump(100);
+    check(nameBox != nullptr && proc.getCurrentProgram() == program, "POWER eteint : la molette sur le nom cache ne change pas le son");
+    m.click(53, 49); pump(100); m.wheel(onName.x, onName.y, 0.1f); pump(100);
+    check(proc.getCurrentProgram() != program, "allume : la molette sur le nom change le son (contre-epreuve)");
+    m.wheel(onName.x, onName.y, -0.1f); pump(100); m.click(53, 49); check(get(kPower) == 0.f, "POWER eteint de nouveau");
     m.move(385, 60); pump(300); m.move(480, 100); m.click(385, 62); m.move(504, 57); pump(300); m.move(480, 100); partial("eteint, apres infobulles et clic");
     m.move(504, 57); m.down(); m.drag(0, 30); m.up(); m.t += 1000; m.move(480, 100); partial("eteint, apres glissement");
     m.click(53, 49); pump(300); partial("rallume");
@@ -552,6 +562,115 @@ static void testWindows(KR106AudioProcessor& proc, const juce::File& out, float 
     SetCursorPos(realCursor.x, realCursor.y);
 }
 
+// La fenetre ne depasse pas l'ecran : le calcul sur des ecrans types, puis la vraie fenetre et le menu sur celui-ci.
+static void testScreen(KR106AudioProcessor& proc, const juce::File& out)
+{
+    const int sizes[][2] = { { 800, 560 }, { 1280, 680 }, { 1366, 728 }, { 1536, 824 }, { 1920, 1040 }, { 2560, 1400 }, { 3840, 2100 } };
+    for (auto& sz : sizes)
+        for (float wanted : { 1.f, 1.5f, 2.f, 3.f })
+        {
+            float best = 1.f; // reference independante : la plus grande taille du menu <= voulue qui tient
+            for (float p : { 1.f, 1.5f, 2.f, 3.f })
+                if (p <= wanted && 940 * p <= sz[0] && 224 * p <= sz[1]) best = p;
+            const float got = KR106Editor::fitScale(wanted, { 0, 0, sz[0], sz[1] });
+            check(got == best, "calcul : ecran " + juce::String(sz[0]) + "x" + juce::String(sz[1]) + ", voulu "
+                  + juce::String(juce::roundToInt(wanted * 100)) + " % -> " + juce::String(juce::roundToInt(got * 100)) + " %");
+        }
+    check(KR106Editor::fitScale(3.f, {}) == 3.f, "calcul : ecran inconnu, rien ne change");
+
+    const auto area = juce::Desktop::getInstance().getDisplays().getDisplayForPoint(juce::Desktop::getMousePosition())->userArea;
+    std::printf("INFO   ; zone utile de cet ecran : %d x %d\n", area.getWidth(), area.getHeight());
+    for (float wanted : { 1.f, 2.f, 3.f })
+    {
+        proc.mUIScale = wanted;
+        std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+        const float shown = KR106Editor::fitScale(wanted, area);
+        const juce::String name = juce::String(juce::roundToInt(wanted * 100)) + " % enregistre : fenetre " + juce::String(ed->getWidth()) + "x" + juce::String(ed->getHeight());
+        check(ed->getWidth() <= area.getWidth() && ed->getHeight() <= area.getHeight() && ed->getWidth() == juce::roundToInt(940 * shown), name);
+        check(proc.mUIScale == wanted, name + " ; preference conservee");
+
+        ed->setAlwaysOnTop(true); ed->setTopLeftPosition(0, 0); ed->setVisible(true); ed->addToDesktop(juce::ComponentPeer::windowIsTemporary); pump(300);
+        auto& content = *ed->getChildComponent(0);
+        const int children = content.getNumChildComponents();
+        Mouse m { *ed, shown, {} };
+        for (int row = 0; row < 4; ++row)
+        {
+            const float size = row == 0 ? 1.f : row == 1 ? 1.5f : row == 2 ? 2.f : 3.f;
+            if (KR106Editor::fitScale(size, area) == size) continue;
+            m.click(750, 84);
+            auto* sheet = dynamic_cast<KR106MenuSheet*>(content.getChildComponent(content.getNumChildComponents() - 1));
+            if (sheet == nullptr) { check(false, "menu ouvert"); break; }
+            savePng(snapshot(*ed, true), out.getChildFile("menu-" + juce::String(juce::roundToInt(wanted * 100)) + ".png"));
+            const int width = ed->getWidth();
+            m.click(940 / 2.f - sheet->calcWidth() / 2.f + 20.f, (224 - sheet->calcHeight()) / 2 + 2.f + row * 14.f + 7.f);
+            pump(150);
+            check(ed->getWidth() == width && proc.mUIScale == wanted, name + " ; ligne grisee " + juce::String(juce::roundToInt(size * 100)) + " % sans effet");
+            if (content.getNumChildComponents() > children) content.getChildComponent(content.getNumChildComponents() - 1)->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+            pump(150);
+        }
+        proc.editorBeingDeleted(ed.get());
+    }
+}
+
+// Fenetre portante, comme celle du plugin VST3 : elle suit la taille reelle de l'editeur mis a l'echelle.
+struct Holder : juce::Component
+{
+    void childBoundsChanged(juce::Component* c) override { const auto b = getLocalArea(c, c->getLocalBounds()); setSize(b.getWidth(), b.getHeight()); }
+};
+
+// Le logiciel hote agrandit l'editeur (Windows 125 % ou 150 %) apres l'avoir cree : rien ne doit depasser l'ecran.
+static void testHostScale(KR106AudioProcessor& proc, const juce::File& out)
+{
+    const auto area = juce::Desktop::getInstance().getDisplays().getDisplayForPoint(juce::Desktop::getMousePosition())->userArea;
+    for (float host : { 1.f, 1.25f, 1.5f })
+        for (float wanted : { 2.f, 3.f })
+        {
+            proc.mUIScale = wanted;
+            std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+            ed->setScaleFactor(host);
+            Holder holder; holder.addAndMakeVisible(*ed); holder.childBoundsChanged(ed.get());
+            holder.setAlwaysOnTop(true); holder.setTopLeftPosition(0, 0); holder.setVisible(true); holder.addToDesktop(juce::ComponentPeer::windowIsTemporary); pump(500);
+            const float shown = KR106Editor::fitScale(wanted, { 0, 0, static_cast<int>(area.getWidth() / host), static_cast<int>(area.getHeight() / host) });
+            const int real = ed->getScreenBounds().getWidth();
+            const juce::String name = "hote a " + juce::String(juce::roundToInt(host * 100)) + " %, " + juce::String(juce::roundToInt(wanted * 100)) + " % enregistre : largeur reelle " + juce::String(real);
+            check(real <= area.getWidth() && std::abs(real - 940 * shown * host) <= 2.f, name);
+            check(proc.mUIScale == wanted, name + " ; preference conservee");
+
+            auto& content = *ed->getChildComponent(0);
+            const int children = content.getNumChildComponents();
+            Mouse m { *ed, shown * host, {} };
+            auto row = [&](int index) // ouvre le menu et clique la ligne de taille voulue
+            {
+                m.click(750, 84);
+                auto* sheet = dynamic_cast<KR106MenuSheet*>(content.getChildComponent(content.getNumChildComponents() - 1));
+                if (sheet == nullptr) { check(false, name + " ; menu ouvert"); return; }
+                if (index == 3) savePng(snapshot(*ed, true), out.getChildFile("hote-" + juce::String(juce::roundToInt(host * 100)) + ".png"));
+                m.click(940 / 2.f - sheet->calcWidth() / 2.f + 20.f, (224 - sheet->calcHeight()) / 2 + 2.f + index * 14.f + 7.f);
+                pump(200);
+                if (content.getNumChildComponents() > children) content.getChildComponent(content.getNumChildComponents() - 1)->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+                pump(100);
+            };
+            row(3); // 300 % : ne tient sur aucun de ces cas
+            check(ed->getScreenBounds().getWidth() == real && proc.mUIScale == wanted, name + " ; 300 % grise, sans effet");
+            const int index = shown == 1.f ? 0 : shown == 1.5f ? 1 : 2; // la taille deja cochee
+            row(index);
+            check(proc.mUIScale == shown, name + " ; cliquer la taille cochee l'enregistre");
+            holder.removeFromDesktop();
+            proc.editorBeingDeleted(ed.get());
+        }
+}
+
+// Une taille posee par le logiciel hote avant l'affichage, et qui tient, n'est pas remplacee.
+static void testHostSize(KR106AudioProcessor& proc)
+{
+    proc.mUIScale = 2.f;
+    std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+    ed->setSize(1371, juce::roundToInt(1371 * 224 / 940.0));
+    ed->setTopLeftPosition(0, 0); ed->setVisible(true); ed->addToDesktop(juce::ComponentPeer::windowIsTemporary); pump(500);
+    check(ed->getWidth() == 1371, "taille posee par l'hote avant l'affichage conservee : " + juce::String(ed->getWidth()));
+    proc.editorBeingDeleted(ed.get());
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 3) { std::puts("Usage : verif_habillage <dossier de sortie> <banque.csv>"); return 2; }
@@ -670,6 +789,13 @@ int main(int argc, char** argv)
     {
         testWindows(proc, out, 2.f);
         const auto small = out.getChildFile("taille-100"); small.createDirectory(); testWindows(proc, small, 1.f);
+        if (hadSettings) settings.replaceWithText(settingsBefore); else settings.deleteFile();
+    }
+    if (wanted("ecran"))
+    {
+        testScreen(proc, out);
+        testHostScale(proc, out);
+        testHostSize(proc);
         if (hadSettings) settings.replaceWithText(settingsBefore); else settings.deleteFile();
     }
     std::printf("%s\n", failures ? "ECHEC" : "TOUT PASSE");

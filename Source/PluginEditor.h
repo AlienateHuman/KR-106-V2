@@ -30,6 +30,11 @@ public:
     // use those keys for MIDI learn navigation in keyPressed().
     std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return nullptr; }
     void showSettingsMenu();
+    // Host's Windows scaling (125 %, 150 %...), applied after construction: fit again once it is known
+    void setScaleFactor(float newScale) override;
+    // Taille a afficher pour que la fenetre tienne dans `area` (memes unites que l'editeur, barre des taches
+    // exclue) : `wanted` s'il tient, sinon la plus grande taille du menu qui tient, au pire 100 %.
+    static float fitScale(float wanted, juce::Rectangle<int> area);
 
 private:
     static constexpr int kBaseWidth = 940;
@@ -43,6 +48,10 @@ private:
 
     void timerCallback() override;
     void applyScale(float s, bool resizeWindow = true);
+    void showScale(float s); // taille affichee seulement : la preference enregistree ne change pas
+    float fitOnScreen(float wanted) const;
+    float mShownScale = 0.f; // derniere taille posee par showScale
+    bool mFitPending = true; // verifier l'ecran reel une fois la fenetre affichee
     void advanceMidiLearn(int dir);
     bool wants106() const { return mProcessor.getParam(kAdsrMode)->getValue() > 0.5f; }
 
