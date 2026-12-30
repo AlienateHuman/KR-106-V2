@@ -40,25 +40,10 @@ KR106Editor::KR106Editor(KR106AudioProcessor& p)
         return juce::ImageCache::getFromMemory(data, size);
     };
 
-    mBackground = loadImg(BinaryData::kr106_background2x_png,
-                          BinaryData::kr106_background2x_pngSize);
+    mSkin.j106 = wants106();
 
-    auto switchV    = loadImg(BinaryData::switch_3way2x_png,
-                              BinaryData::switch_3way2x_pngSize);
-    auto switchH    = loadImg(BinaryData::switch_3way_horizontal2x_png,
-                              BinaryData::switch_3way_horizontal2x_pngSize);
-    auto smallKnob  = loadImg(BinaryData::smallknob2x_png,
-                              BinaryData::smallknob2x_pngSize);
-    auto ledRed     = loadImg(BinaryData::led_red2x_png,
-                              BinaryData::led_red2x_pngSize);
-    auto benderGrad = loadImg(BinaryData::kr106_bender_gradient2x_png,
-                              BinaryData::kr106_bender_gradient2x_pngSize);
     auto chevron    = loadImg(BinaryData::transpose_chevron2x_png,
                               BinaryData::transpose_chevron2x_pngSize);
-    auto newKnob    = loadImg(BinaryData::new_knob2x_png,
-                              BinaryData::new_knob2x_pngSize);
-    auto sliderHdl  = loadImg(BinaryData::slider_handle2x_png,
-                              BinaryData::slider_handle2x_pngSize);
 
     auto param = [&](int idx) { return p.getParam(idx); };
     auto* tip = &mTooltip;
@@ -89,106 +74,106 @@ KR106Editor::KR106Editor(KR106AudioProcessor& p)
     };
 
     // Power section
-    add(new KR106PowerSwitch(param(kPower)),              46,  40,  15, 19);
+    add(new KR106PowerSwitch(mSkin, param(kPower)),              46,  40,  15, 19);
     // Performance controls — created here for visual layout, but registered
     // for MIDI learn tab order after Chorus II (end of synth panel).
-    auto* kTuningKnob = new KR106Knob(param(kTuning), smallKnob, tip, 32);
+    auto* kTuningKnob = new KR106Knob(mSkin, param(kTuning), tip);
     kTuningKnob->setMidiLearn(&p, kTuning);
     kTuningKnob->setSnapCenter(true);
     kTuningKnob->setGearing(205.f); // ~1px/cent, 5px snap zone at center
     add(kTuningKnob, 40, 64, 28, 27);
 
-    auto* kMasterVolKnob = new KR106Knob(param(kMasterVol), smallKnob, tip, 32);
+    auto* kMasterVolKnob = new KR106Knob(mSkin, param(kMasterVol), tip);
     kMasterVolKnob->setMidiLearn(&p, kMasterVol);
     add(kMasterVolKnob, 30, 118, 28, 27);
     mClipLED = dynamic_cast<KR106ClipLED*>(
-        add(new KR106ClipLED(ledRed, 1.f), 53, 127, 9, 9));
-    auto* kPortaRateKnob = new KR106Knob(param(kPortaRate), smallKnob, tip, 32);
+        add(new KR106ClipLED(mSkin, 1.f), 53, 127, 9, 9));
+    auto* kPortaRateKnob = new KR106Knob(mSkin, param(kPortaRate), tip);
     kPortaRateKnob->setMidiLearn(&p, kPortaRate);
     add(kPortaRateKnob, 66, 118, 28, 27);
 
-    auto* kBenderDcoSlider = new KR106Slider(param(kBenderDco), tip, sliderHdl);
+    auto* kBenderDcoSlider = new KR106Slider(mSkin, param(kBenderDco), tip);
     kBenderDcoSlider->setMidiLearn(&p, kBenderDco);
     add(kBenderDcoSlider, 34, 147, 20, 49)->setExtraRight(1);
-    auto* kBenderVcfSlider = new KR106Slider(param(kBenderVcf), tip, sliderHdl);
+    auto* kBenderVcfSlider = new KR106Slider(mSkin, param(kBenderVcf), tip);
     kBenderVcfSlider->setMidiLearn(&p, kBenderVcf);
     add(kBenderVcfSlider, 52, 147, 20, 49)->setExtraRight(1);
-    auto* kBenderLfoSlider = new KR106Slider(param(kBenderLfo), tip, sliderHdl);
+    auto* kBenderLfoSlider = new KR106Slider(mSkin, param(kBenderLfo), tip);
     kBenderLfoSlider->setMidiLearn(&p, kBenderLfo);
     add(kBenderLfoSlider, 70, 147, 19, 49);
 
-    auto* kPortaModeSwitch = new KR106Switch(param(kPortaMode), switchV, 3, tip);
+    auto* kPortaModeSwitch = new KR106Switch(mSkin, param(kPortaMode), 3, tip);
     kPortaModeSwitch->setMidiLearn(&p, kPortaMode);
     add(kPortaModeSwitch, 92, 161, 9, 24);
 
     // Pitch bend lever with vertical LFO trigger
-    add(new KR106Bender(param(kBender), benderGrad, &p),   66, 200,  60, 12);
+    add(new KR106Bender(mSkin, param(kBender), &p),   66, 200,  60, 12);
 
     // === ARPEGGIATOR SECTION ===
-    addML(kTranspose, new KR106ButtonLED(param(kTranspose), 1, ledRed, param(kPower), tip),  95, 43, 17, 28);
-    addML(kHold,      new KR106ButtonLED(param(kHold),      1, ledRed, param(kPower), tip), 122, 43, 17, 28);
-    addML(kArpeggio,  new KR106ButtonLED(param(kArpeggio),  1, ledRed, param(kPower), tip), 154, 43, 17, 28);
+    addML(kTranspose, new KR106ButtonLED(mSkin, param(kTranspose), KR106ButtonColour::yellowOrCream, param(kPower), tip),  95, 43, 17, 28);
+    addML(kHold,      new KR106ButtonLED(mSkin, param(kHold), KR106ButtonColour::yellowOrCream, param(kPower), tip), 122, 43, 17, 28);
+    addML(kArpeggio,  new KR106ButtonLED(mSkin, param(kArpeggio), KR106ButtonColour::yellowOrCream, param(kPower), tip), 154, 43, 17, 28);
 
-    addML(kArpMode,  new KR106Switch(param(kArpMode),  switchV, 3, tip), 175, 46, 9, 24);
-    addML(kArpRange, new KR106Switch(param(kArpRange), switchV, 3, tip), 210, 46, 9, 24);
-    mArpRateSlider = new KR106ArpRateSlider(param(kArpRate), param(kArpQuantize), kArpRate, kArpQuantize, tip, sliderHdl, &p.mArpSyncHost);
+    addML(kArpMode,  new KR106Switch(mSkin, param(kArpMode), 3, tip), 175, 46, 9, 24);
+    addML(kArpRange, new KR106Switch(mSkin, param(kArpRange), 3, tip), 210, 46, 9, 24);
+    mArpRateSlider = new KR106ArpRateSlider(mSkin, param(kArpRate), param(kArpQuantize), kArpRate, kArpQuantize, tip, &p.mArpSyncHost);
     addSlider(kArpRate, mArpRateSlider, 227, 33, 19, 49);
 
     // === LFO SECTION ===
-    mLfoRateSlider = new KR106LfoRateSlider(param(kLfoRate), param(kLfoQuantize), kLfoRate, kLfoQuantize, tip, sliderHdl, &p.mLfoSyncHost);
+    mLfoRateSlider = new KR106LfoRateSlider(mSkin, param(kLfoRate), param(kLfoQuantize), kLfoRate, kLfoQuantize, tip, &p.mLfoSyncHost);
     addSlider(kLfoRate, mLfoRateSlider, 249, 33, 20, 49)->setExtraRight(1);
-    addSlider(kLfoDelay, new KR106Slider(param(kLfoDelay), tip, sliderHdl), 267, 33, 19, 49);
-    addML(kLfoMode, new KR106Switch(param(kLfoMode), switchV, 2, tip),   294, 46,  9, 24);
+    addSlider(kLfoDelay, new KR106Slider(mSkin, param(kLfoDelay), tip), 267, 33, 19, 49);
+    addML(kLfoMode, new KR106Switch(mSkin, param(kLfoMode), 2, tip),   294, 46,  9, 24);
 
     // === DCO SECTION ===
-    addSlider(kDcoLfo, new KR106Slider(param(kDcoLfo), tip, sliderHdl), 313, 33, 20, 49)->setExtraRight(1);
-    addSlider(kDcoPwm, new KR106Slider(param(kDcoPwm), tip, sliderHdl), 331, 33, 19, 49);
-    addML(kPwmMode, new KR106Switch(param(kPwmMode), switchV, 3, tip),   351, 46,  9, 24);
+    addSlider(kDcoLfo, new KR106Slider(mSkin, param(kDcoLfo), tip), 313, 33, 20, 49)->setExtraRight(1);
+    addSlider(kDcoPwm, new KR106Slider(mSkin, param(kDcoPwm), tip), 331, 33, 19, 49);
+    addML(kPwmMode, new KR106Switch(mSkin, param(kPwmMode), 3, tip),   351, 46,  9, 24);
 
     // DCO waveform buttons+LEDs
-    addML(kDcoPulse, new KR106ButtonLED(param(kDcoPulse), 1, ledRed, param(kPower), tip), 377, 43, 17, 28);
-    addML(kDcoSaw,   new KR106ButtonLED(param(kDcoSaw),   1, ledRed, param(kPower), tip), 393, 43, 17, 28);
-    addML(kDcoSubSw, new KR106ButtonLED(param(kDcoSubSw), 2, ledRed, param(kPower), tip), 409, 43, 17, 28);
+    addML(kDcoPulse, new KR106ButtonLED(mSkin, param(kDcoPulse), KR106ButtonColour::cream, param(kPower), tip), 377, 43, 17, 28);
+    addML(kDcoSaw,   new KR106ButtonLED(mSkin, param(kDcoSaw), KR106ButtonColour::yellowOrTeal, param(kPower), tip), 393, 43, 17, 28);
+    addML(kDcoSubSw, new KR106ButtonLED(mSkin, param(kDcoSubSw), KR106ButtonColour::orange, param(kPower), tip), 409, 43, 17, 28);
 
     // Octave transpose horizontal switch (under DCO buttons)
-    addML(kOctTranspose, new KR106HorizontalSwitch(param(kOctTranspose), switchH, 3, tip), 389, 84, 24, 9);
+    addML(kOctTranspose, new KR106HorizontalSwitch(mSkin, param(kOctTranspose), 3, tip), 389, 84, 24, 9);
 
     // DCO Sub/Noise sliders
-    addSlider(kDcoSub, new KR106Slider(param(kDcoSub), tip, sliderHdl), 427, 33, 20, 49)->setExtraRight(1);
-    addSlider(kDcoNoise, new KR106Slider(param(kDcoNoise), tip, sliderHdl), 445, 33, 19, 49);
+    addSlider(kDcoSub, new KR106Slider(mSkin, param(kDcoSub), tip), 427, 33, 20, 49)->setExtraRight(1);
+    addSlider(kDcoNoise, new KR106Slider(mSkin, param(kDcoNoise), tip), 445, 33, 19, 49);
 
     // === HPF SECTION ===
-    { auto* s = new KR106HPFSlider(param(kHpfFreq), tip, sliderHdl, &p.mDSP.mSynthModel);
+    { auto* s = new KR106HPFSlider(mSkin, param(kHpfFreq), tip, &p.mDSP.mSynthModel);
       s->setMidiLearn(&p, kHpfFreq);
       mLearnableParams.push_back(kHpfFreq);
       mLearnableControls.push_back({kHpfFreq, s});
       add(s, 470, 33, 19, 49); }
 
     // === VCF SECTION ===
-    addSlider(kVcfFreq, new KR106Slider(param(kVcfFreq), tip, sliderHdl), 495, 33, 20, 49)->setExtraRight(1);
-    addSlider(kVcfRes, new KR106Slider(param(kVcfRes), tip, sliderHdl), 513, 33, 19, 49);
-    addML(kVcfEnvInv, new KR106Switch(param(kVcfEnvInv), switchV, 2, tip), 536, 46,  9, 24);
-    addSlider(kVcfEnv, new KR106Slider(param(kVcfEnv), tip, sliderHdl), 549, 33, 20, 49)->setExtraRight(1);
-    addSlider(kVcfLfo, new KR106Slider(param(kVcfLfo), tip, sliderHdl), 567, 33, 20, 49)->setExtraRight(1);
-    addSlider(kVcfKbd, new KR106Slider(param(kVcfKbd), tip, sliderHdl), 585, 33, 19, 49);
+    addSlider(kVcfFreq, new KR106Slider(mSkin, param(kVcfFreq), tip), 495, 33, 20, 49)->setExtraRight(1);
+    addSlider(kVcfRes, new KR106Slider(mSkin, param(kVcfRes), tip), 513, 33, 19, 49);
+    addML(kVcfEnvInv, new KR106Switch(mSkin, param(kVcfEnvInv), 2, tip), 536, 46,  9, 24);
+    addSlider(kVcfEnv, new KR106Slider(mSkin, param(kVcfEnv), tip), 549, 33, 20, 49)->setExtraRight(1);
+    addSlider(kVcfLfo, new KR106Slider(mSkin, param(kVcfLfo), tip), 567, 33, 20, 49)->setExtraRight(1);
+    addSlider(kVcfKbd, new KR106Slider(mSkin, param(kVcfKbd), tip), 585, 33, 19, 49);
 
     // === VCA SECTION ===
-    addML(kVcaMode, new KR106Switch(param(kVcaMode), switchV, 2, tip), 614, 45,  9, 24);
-    addSlider(kVcaLevel, new KR106Slider(param(kVcaLevel), tip, sliderHdl), 634, 33, 19, 49);
+    addML(kVcaMode, new KR106Switch(mSkin, param(kVcaMode), 2, tip), 614, 45,  9, 24);
+    addSlider(kVcaLevel, new KR106Slider(mSkin, param(kVcaLevel), tip), 634, 33, 19, 49);
 
     // === ENVELOPE SECTION ===
-    addSlider(kEnvA, new KR106Slider(param(kEnvA), tip, sliderHdl), 656, 33, 20, 49)->setExtraRight(1);
-    addSlider(kEnvD, new KR106Slider(param(kEnvD), tip, sliderHdl), 674, 33, 20, 49)->setExtraRight(1);
-    addSlider(kEnvS, new KR106Slider(param(kEnvS), tip, sliderHdl), 692, 33, 20, 49)->setExtraRight(1);
-    addSlider(kEnvR, new KR106Slider(param(kEnvR), tip, sliderHdl), 710, 33, 19, 49);
+    addSlider(kEnvA, new KR106Slider(mSkin, param(kEnvA), tip), 656, 33, 20, 49)->setExtraRight(1);
+    addSlider(kEnvD, new KR106Slider(mSkin, param(kEnvD), tip), 674, 33, 20, 49)->setExtraRight(1);
+    addSlider(kEnvS, new KR106Slider(mSkin, param(kEnvS), tip), 692, 33, 20, 49)->setExtraRight(1);
+    addSlider(kEnvR, new KR106Slider(mSkin, param(kEnvR), tip), 710, 33, 19, 49);
 
     // ADSR mode: horizontal 2-way (centered below envelope sliders)
-    addML(kAdsrMode, new KR106HorizontalSwitch(param(kAdsrMode), switchH, 2, tip), 680, 84, 24, 9);
+    addML(kAdsrMode, new KR106HorizontalSwitch(mSkin, param(kAdsrMode), 2, tip), 680, 84, 24, 9);
 
     // === CHORUS SECTION ===
-    add(new KR106ChorusOff(param(kChorusI), param(kChorusII)), 735, 52, 17, 19);
-    addML(kChorusI,  new KR106ButtonLED(param(kChorusI),  1, ledRed, param(kPower), tip), 751, 43, 17, 28);
-    addML(kChorusII, new KR106ButtonLED(param(kChorusII), 2, ledRed, param(kPower), tip), 767, 43, 17, 28);
+    add(new KR106ChorusOff(mSkin, param(kChorusI), param(kChorusII)), 735, 52, 17, 19);
+    addML(kChorusI,  new KR106ButtonLED(mSkin, param(kChorusI), KR106ButtonColour::yellowOrTeal, param(kPower), tip), 751, 43, 17, 28);
+    addML(kChorusII, new KR106ButtonLED(mSkin, param(kChorusII), KR106ButtonColour::orange, param(kPower), tip), 767, 43, 17, 28);
 
     // --- Deferred learnable registration for performance controls ---
     // Tab order: synth panel left-to-right, then performance section.
@@ -228,7 +213,7 @@ KR106Editor::KR106Editor(KR106AudioProcessor& p)
     }
 
     // === KEYBOARD ===
-    mKeyboard = add(new KR106Keyboard(&p, chevron), 129, 106, 792, 114);
+    mKeyboard = add(new KR106Keyboard(mSkin, &p, chevron), 129, 106, 792, 114);
 
     // Accept keyboard focus so UP/DN arrow keys cycle presets
     setWantsKeyboardFocus(true);
@@ -286,6 +271,8 @@ KR106Editor::~KR106Editor()
 void KR106Editor::resized()
 {
     float scale;
+    mSkin.draft = true;
+    mLastResize = juce::Time::getMillisecondCounter();
 
     if (mInternalResize)
     {
@@ -786,18 +773,30 @@ void KR106Editor::paint(juce::Graphics& g)
     // Black fill for any uncovered area (when host allows non-aspect-ratio sizes)
     g.fillAll(juce::Colours::black);
 
-    // Draw @2x background at the content-scaled size (matches mContent transform).
+    // Draw the front panel at the content-scaled size (matches mContent transform).
     // Using getWidth()/getHeight() here is wrong because the host may apply its
     // own DPI scaling (setScaleFactor) on top of our UI scale.
     float bgW = kBaseWidth * mUIScale;
     float bgH = kBaseHeight * mUIScale;
-    g.drawImage(mBackground,
-                0.f, 0.f, bgW, bgH,
-                0, 0, mBackground.getWidth(), mBackground.getHeight());
+    mSkin.paintFacade(g, bgW, bgH);
 }
 
 void KR106Editor::timerCallback()
 {
+    if (mSkin.draft && juce::Time::getMillisecondCounter() - mLastResize > 150)
+    {
+        mSkin.draft = false;
+        repaint();
+    }
+
+    // Facade 60 ou 106 : on lit le reglage lui-meme, pas l'etat du moteur, et avant la sortie
+    // « inactif » ci-dessous, pour suivre aussi plugin eteint ou lecture arretee.
+    if (wants106() != mSkin.j106)
+    {
+        mSkin.j106 = !mSkin.j106;
+        repaint(); // toute la fenetre, controles compris
+    }
+
     bool active = mProcessor.getParam(kPower)->getValue() > 0.5f
                   && !mProcessor.isSuspended();
 
@@ -808,8 +807,7 @@ void KR106Editor::timerCallback()
         {
             // One final repaint so LEDs go dark, scope goes black, keys release
             mWasActive = false;
-            for (auto* ctrl : mControls)
-                ctrl->repaint();
+            mContent.repaint();
             startTimerHz(4); // Drop to 4 Hz — just polling for reactivation
         }
         return;
@@ -863,8 +861,11 @@ void KR106Editor::timerCallback()
     {
         mRepaintDivider = 0;
         for (auto* ctrl : mControls)
-            if (ctrl != mScope && ctrl != mKeyboard)
-                ctrl->repaint();
+        {
+            if (ctrl == mScope || ctrl == mKeyboard) continue;
+            if (auto* skinned = dynamic_cast<KR106SkinnedControl*>(ctrl)) skinned->repaint(); // avec son ombre
+            else ctrl->repaint();
+        }
         // Update tooltip if visible (CC changes update value externally)
         if (mTooltip.isVisible())
             mTooltip.update();

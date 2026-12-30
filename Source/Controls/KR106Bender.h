@@ -2,110 +2,34 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "KR106Skin.h"
 #include "PluginProcessor.h"
-#include <cmath>
 
 // ============================================================================
 // KR106Bender -- 2D pitch bend lever (Juno-106 style)
 // Horizontal: pitch bend (spring-back to center)
 // Vertical push-up: LFO trigger on/off (handle shifts up, spring-back)
 // ============================================================================
-class KR106Bender : public juce::Component
+class KR106Bender : public KR106SkinnedControl
 {
 public:
-    KR106Bender(juce::RangedAudioParameter* param, const juce::Image& gradientImage,
-                KR106AudioProcessor* processor)
-        : mParam(param), mGradient(gradientImage), mProcessor(processor)
+    KR106Bender(KR106Skin& skin, juce::RangedAudioParameter* param, KR106AudioProcessor* processor)
+        : KR106SkinnedControl(skin), mParam(param), mProcessor(processor)
     {}
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        const auto black = juce::Colour(0, 0, 0);
-        const auto gray  = juce::Colour(128, 128, 128);
-        const auto white = juce::Colour(255, 255, 255);
+        // Rainure
+        g.setColour(juce::Colour(0xff060607));
+        g.fillRoundedRectangle(4.f, 4.f, 52.f, 8.f, 2.f);
+        g.setColour(juce::Colours::white.withAlpha(0.16f));
+        g.fillRect(6.f, 12.f, 48.f, 0.4f);
 
-        float h = static_cast<float>(getHeight());
-        float trackY = h - 8.f; // gradient track always at bottom
-        bool triggered = mTriggered || (mProcessor && mProcessor->mLfoTriggered.load(std::memory_order_relaxed));
-        float handleOff = triggered ? -4.f : 0.f; // handle shifts up 4px
-
-        // Black background (fixed position)
-        g.setColour(black);
-        g.fillRect(4.f, trackY, 52.f, 8.f);
-
-        // Gradient image (fixed position)
-        g.drawImage(mGradient, 5.f, trackY + 1.f, 50.f, 6.f,
-                    0, 0, mGradient.getWidth(), mGradient.getHeight());
-
-        // Pointer -- param value normalized 0-1, map to -1..+1
-        float value = mParam ? mParam->getValue() * 2.f - 1.f : 0.f;
-        float midpoint = 30.f;
-        float angle = juce::MathConstants<float>::pi * (2.f - value) / 4.f;
-
-        float basex1  = cosf(angle + juce::MathConstants<float>::pi / 20.f) * 24.f + midpoint;
-        float basex2  = cosf(angle - juce::MathConstants<float>::pi / 20.f) * 24.f + midpoint;
-        float pointx1 = cosf(angle + juce::MathConstants<float>::pi / 50.f) * 36.f + midpoint;
-        float pointx2 = cosf(angle - juce::MathConstants<float>::pi / 50.f) * 36.f + midpoint;
-
-        float baseEndY = trackY + 1.f;               // base stays on track
-        float pointEndY = trackY + 1.f + handleOff;  // point end tilts up
-        float pointerCx = (pointx1 + pointx2 + 1.f) * 0.5f;
-
-        // Gray outer shape (tilted quad)
-        g.setColour(gray);
-        {
-            juce::Path p;
-            if (basex1 < pointx1) {
-                // base left, point right
-                p.startNewSubPath(basex1,        baseEndY);
-                p.lineTo(pointx2,         pointEndY);
-                p.lineTo(pointx2,         pointEndY + 6.f);
-                p.lineTo(basex1,                 baseEndY + 6.f);
-            } else {
-                // point left, base right
-                p.startNewSubPath(pointx1,       pointEndY);
-                p.lineTo(basex2,           baseEndY);
-                p.lineTo(basex2,           baseEndY + 6.f);
-                p.lineTo(pointx1,                pointEndY + 6.f);
-            }
-            p.closeSubPath();
-            g.fillPath(p);
-        }
-
-        // triggered stem
-        if (triggered)
-        {
-            float tipY = pointEndY + 6.f;      
-            float baseY = tipY + 3.5f;           
-            g.setColour(juce::Colour(gray));
-            juce::Path tri;
-            tri.startNewSubPath(pointerCx -3.f, tipY);
-            tri.lineTo(basex1, baseY);
-            tri.lineTo(basex2, baseY);
-            tri.lineTo(pointerCx + 3.f, tipY);
-            tri.closeSubPath();
-            g.fillPath(tri);
-        }
-
-        // White inner pointer (tilted quad)
-        g.setColour(white);
-        {
-            juce::Path p;
-            p.startNewSubPath(pointx1,       pointEndY);
-            p.lineTo(pointx2 + 1.f,         pointEndY);
-            p.lineTo(pointx2 + 1.f,         pointEndY + 6.f);
-            p.lineTo(pointx1,               pointEndY + 6.f);
-            p.closeSubPath();
-            g.fillPath(p);
-        }
-
-        // Gray corner pixels
-        g.setColour(gray);
-        g.fillRect(pointx1, pointEndY, 1.f, 1.f);
-        g.fillRect(pointx1, pointEndY + 5.f, 1.f, 1.f);
-        g.fillRect(pointx2, pointEndY, 1.f, 1.f);
-        g.fillRect(pointx2, pointEndY + 5.f, 1.f, 1.f);
-        }
+        // Molette : elle suit le pitch bend, et monte de 4 px quand le LFO est declenche
+        const bool triggered = mTriggered || (mProcessor && mProcessor->mLfoTriggered.load(std::memory_order_relaxed));
+        const float val = mParam ? mParam->getValue() : 0.5f;
+        mSkin.paint(g, *this, KR106Skin::kMolette, 30.f + (val - 0.5f) * 36.f, triggered ? 4.f : 8.f);
+    }
 
     void mouseDown(const juce::MouseEvent& e) override
     {
@@ -165,7 +89,6 @@ public:
 
 private:
     juce::RangedAudioParameter* mParam = nullptr;
-    juce::Image mGradient;
     KR106AudioProcessor* mProcessor = nullptr;
     float mDragStartVal = 0.5f;
     int mDragStartY = 0;

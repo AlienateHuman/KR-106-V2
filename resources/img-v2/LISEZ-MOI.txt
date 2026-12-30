@@ -1,0 +1,16 @@
+Images de l'habillage de KR-106 V2 (base 940 x 224, dessinees a 4x).
+Fabriquees par fabrication/fabriquer_plugin.py (Python, Pillow, numpy) ; ne pas les retoucher a la main.
+Photos de depart (fabrication/sources) : images generees par une IA, Google Gemini, en decembre 2026.
+Demandes envoyees : fabrication/prompt-pieces.txt.
+
+Textes des facades : police Mona Sans 2.000 (GitHub), licence SIL Open Font License 1.1.
+Source officielle : https://github.com/github/mona-sans (licence relue le 2026-12-29).
+Fichier utilise : mona-sans-var.woff2 (sous-ensemble latin de Google Fonts),
+SHA-256 ee160ac40431983dc9d49e42799769d779ec164419805cae6ac7e3158dfd2ad2.
+La police elle-meme n'est pas dans le plugin : seulement des images de texte.
+
+Pieces : boutons, leviers, molettes, bouton rond, POWER et touches noires ont leur ombre dans l'image
+(suffixe -ombre) ; temoin-allume-halo contient son halo rouge. Elles sont centrees par KR106Skin::paint.
+Les touches blanches sont assemblees en une rangee de 36, puis reduites d'un seul bloc.
+Bouton rond : le trait est dessine par le code. Ecran et nom du son : dessines par le code. Icones : Tabler Icons (MIT).
+Controle : tools/verif-habillage/rendre_maquette.py puis comparer_maquette.py.

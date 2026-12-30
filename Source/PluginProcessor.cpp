@@ -1139,6 +1139,30 @@ void KR106AudioProcessor::processBlock(juce::AudioBuffer<float>& buffer,
   midiMessages.addEvents(midiOut, 0, nFrames, 0);
 }
 
+// VCF Freq slider and HPF position that sound the same in the other mode
+// (preserve Hz, not slider positions). Used by the 60/106 switch and by saving.
+static void remapForMode(bool toJ106, float& vcf, float& hpf)
+{
+  auto j60Hz  = [](float v) { return kr106::j60_vcf_freq_from_slider(v); };
+  auto j106Hz = [](float v) { return kr106::dacToHz(static_cast<uint16_t>(v * 0x3F80)); };
+
+  // VCF Freq: binary search for the slider position that gives the same Hz
+  const float srcHz = toJ106 ? j60Hz(vcf) : j106Hz(vcf);
+  float lo = 0.f, hi = 1.f;
+  for (int i = 0; i < 32; i++)
+  {
+    float mid = (lo + hi) * 0.5f;
+    if ((toJ106 ? j106Hz(mid) : j60Hz(mid)) < srcHz) lo = mid; else hi = mid;
+  }
+  vcf = (lo + hi) * 0.5f;
+
+  // HPF: J106 pos 0/1 (boost/flat) -> J60 pos 0 (flat)
+  //      J60 pos 0 (flat) -> J106 pos 1 (flat, not boost)
+  const int pos = juce::roundToInt(hpf);
+  if (!toJ106 && pos <= 1) hpf = 0.f;
+  else if (toJ106 && pos == 0) hpf = 1.f;
+}
+
 void KR106AudioProcessor::parameterChanged(int paramIdx, float newValue)
 {
   if (paramIdx == kPower)
@@ -1235,40 +1259,12 @@ void KR106AudioProcessor::parameterChanged(int paramIdx, float newValue)
       // Switch to Manual mode (no preset loaded)
       mInitialDefault = true;
 
-      // Binary search helper: find slider position on targetFn that matches srcHz
-      auto remap = [](float srcHz,
-                      std::function<float(float)> targetFn) -> float {
-        float lo = 0.f, hi = 1.f;
-        for (int i = 0; i < 32; i++)
-        {
-          float mid = (lo + hi) * 0.5f;
-          if (targetFn(mid) < srcHz) lo = mid; else hi = mid;
-        }
-        return (lo + hi) * 0.5f;
-      };
-
-      auto j60Hz  = [](float v) { return kr106::j60_vcf_freq_from_slider(v); };
-      auto j106Hz = [](float v) { return kr106::dacToHz(static_cast<uint16_t>(v * 0x3F80)); };
-
-      // VCF Freq: preserve frequency in Hz
-      {
-        float vcfSlider = mParams[kVcfFreq]->getValue();
-        float srcHz = toJ106 ? j60Hz(vcfSlider) : j106Hz(vcfSlider);
-        auto targetFn = toJ106 ? std::function<float(float)>(j106Hz)
-                                : std::function<float(float)>(j60Hz);
-        mParams[kVcfFreq]->setValueNotifyingHost(remap(srcHz, targetFn));
-      }
-
-      // HPF: remap positions across models
-      // J106 pos 0/1 (boost/flat) -> J60 pos 0 (flat)
-      // J60 pos 0 (flat) -> J106 pos 1 (flat, not boost)
-      {
-        int hpf = juce::roundToInt(getParamValue(kHpfFreq));
-        if (!toJ106 && hpf <= 1)
-          mParams[kHpfFreq]->setValueNotifyingHost(0.f / 3.f);
-        else if (toJ106 && hpf == 0)
-          mParams[kHpfFreq]->setValueNotifyingHost(1.f / 3.f);
-      }
+      const float hpf = getParamValue(kHpfFreq);
+      float vcf = mParams[kVcfFreq]->getValue(), newHpf = hpf;
+      remapForMode(toJ106, vcf, newHpf);
+      mParams[kVcfFreq]->setValueNotifyingHost(vcf);
+      if (newHpf != hpf)
+        mParams[kHpfFreq]->setValueNotifyingHost(mParams[kHpfFreq]->convertTo0to1(newHpf));
     }
 
     // Keep kChorusOff in sync: clear it when either chorus is engaged
@@ -1321,8 +1317,16 @@ void KR106AudioProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
   juce::MemoryOutputStream stream(destData, true);
   stream.writeInt(kNumParams);
+
+  // The 60/106 switch converts VCF/HPF on the next audio block. If none ran
+  // since (plugin bypassed, audio stopped), save the values it will give.
+  float vcf = getParamValue(kVcfFreq), hpf = getParamValue(kHpfFreq);
+  const bool j106 = getParamValue(kAdsrMode) > 0.5f;
+  if (j106 != mWasJ106Mode)
+    remapForMode(j106, vcf, hpf);
+
   for (int i = 0; i < kNumParams; i++)
-    stream.writeFloat(getParamValue(i));
+    stream.writeFloat(i == kVcfFreq ? vcf : i == kHpfFreq ? hpf : getParamValue(i));
 
   // UI state (backwards-compatible: old hosts just ignore extra bytes)
   stream.writeInt(0x4B523130); // 'KR10' magic
@@ -1342,12 +1346,19 @@ void KR106AudioProcessor::setStateInformation(const void* data, int sizeInBytes)
   int numParams = stream.readInt();
   if (numParams > kNumParams) numParams = kNumParams;
 
+  float saved[kNumParams] = {};
   for (int i = 0; i < numParams; i++)
-  {
-    float val = stream.readFloat();
+    saved[i] = stream.readFloat();
+
+  // The saved VCF/HPF sliders already belong to the saved mode. Record that
+  // mode before the params change, so the next block doesn't take the restore
+  // for a 60/106 switch and remap them a second time.
+  if (numParams > kAdsrMode)
+    mWasJ106Mode = saved[kAdsrMode] > 0.5f;
+
+  for (int i = 0; i < numParams; i++)
     if (mParams[i] != nullptr)
-      mParams[i]->setValueNotifyingHost(mParams[i]->convertTo0to1(val));
-  }
+      mParams[i]->setValueNotifyingHost(mParams[i]->convertTo0to1(saved[i]));
 
   // Backwards compat: old states lack quantize params. Derive from saved
   // slider positions so existing sync users keep their division settings.
@@ -1469,13 +1480,16 @@ void KR106AudioProcessor::setCurrentProgramIndex(int index)
   mInitialDefault = false;
 }
 
-void KR106AudioProcessor::reloadPresetsFromFile(const juce::File& file)
+bool KR106AudioProcessor::reloadPresetsFromFile(const juce::File& chosen)
 {
+  const auto file = KR106PresetManager::importBank(chosen);
+  if (file == juce::File()) return false;
   mPresetMgr.loadFromFile(file, mParams, kNumParams);
   mPresetMgr.setActiveCSVPath(file);
   int numPresets = getNumPrograms();
   if (mCurrentPreset >= numPresets)
     mCurrentPreset = 0;
+  return true;
 }
 
 void KR106AudioProcessor::saveCurrentPresetToCSV(const juce::String& name)

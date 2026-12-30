@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a bug or crash
+description: Report a bug or crash in KR-106 V2 (not the original Ultramaster KR-106)
 labels: [bug]
 body:
   - type: textarea
@@ -16,7 +16,7 @@ body:
       label: Steps to reproduce
       description: How can we reproduce this?
       placeholder: |
-        1. Load KR106 in ...
+        1. Load KR-106 V2 in ...
         2. Select preset ...
         3. Play note ...
     validations:
@@ -30,6 +30,7 @@ body:
         - AU
         - VST3
         - LV2
+        - CLAP
         - Standalone
     validations:
       required: true
@@ -60,5 +61,5 @@ body:
   - type: input
     id: kr106_version
     attributes:
-      label: KR106 version
-      placeholder: e.g. v2.0.1
+      label: KR-106 V2 release
+      placeholder: e.g. kr-106-v2-2026-12-29

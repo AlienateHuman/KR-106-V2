@@ -20,15 +20,39 @@ public:
     static constexpr int RING_SIZE = 4096;
 
     // Shared scope drawing constants
-    static constexpr float kTickW = 1.f;
+    static constexpr float kTickW = 0.5f;
     static constexpr float kTickH = 3.f;
-    static constexpr float kGridW = 1.f;
+    static constexpr float kGridW = 0.5f;
     static constexpr int   kTickSpacing = 5;
-    static inline juce::Colour cBlack()  { return juce::Colour(0, 0, 0); }
-    static inline juce::Colour cGrid()   { return juce::Colour(0, 64, 0); }
-    static inline juce::Colour cDim()    { return juce::Colour(0, 128, 0); }
-    static inline juce::Colour cMid()    { return juce::Colour(0, 192, 0); }
-    static inline juce::Colour cBright() { return juce::Colour(0, 255, 0); }
+    static inline juce::Colour cBlack()  { return KR106Theme::bg(); }
+    static inline juce::Colour cGrid()   { return KR106Theme::grid(); }
+    static inline juce::Colour cDim()    { return KR106Theme::disabled(); }
+    static inline juce::Colour cNav()    { return KR106Theme::nav(); }
+    static inline juce::Colour cMid()    { return KR106Theme::mid(); }
+    static inline juce::Colour cBright() { return KR106Theme::bright(); }
+
+    // Curve with its phosphor glow
+    static void trace(juce::Graphics& g, const juce::Path& path, juce::Colour colour, float width = 0.9f)
+    {
+        auto stroke = [&](float w, float alpha) {
+            g.setColour(colour.withAlpha(alpha));
+            g.strokePath(path, juce::PathStrokeType(w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        };
+        stroke(width + 3.f, 0.10f);
+        stroke(width + 1.4f, 0.22f);
+        stroke(width, 1.f);
+    }
+
+    // Reflection of the glass in front of a screen of w x h
+    static void paintGlass(juce::Graphics& g, float w, float h)
+    {
+        juce::ColourGradient glass(juce::Colours::white.withAlpha(0.075f), 0.f, 0.f,
+                                   juce::Colours::white.withAlpha(0.f), w * 0.6f, h, false);
+        glass.addColour(0.45, juce::Colours::white.withAlpha(0.02f));
+        glass.addColour(0.46, juce::Colours::white.withAlpha(0.f));
+        g.setGradientFill(glass);
+        g.fillRect(0.f, 0.f, w, h);
+    }
 
     // Center crosshairs with tick marks every kTickSpacing px
     void paintCrosshairs(juce::Graphics& g, int w, int h, juce::Colour /*dim*/)
@@ -116,14 +140,6 @@ public:
         if (mNavHover >= 0) { mNavHover = -1; repaint(); }
     }
 
-    // Stroke width that stays ~1.5 physical pixels regardless of UI scale
-    float strokeWidth() const
-    {
-        float scale = (mProcessor && mProcessor->mUIScale > 0.f)
-                        ? mProcessor->mUIScale : 1.f;
-        return 1.5f / scale;
-    }
-
     static constexpr int kNavH = 10; // nav bar height at bottom
 
     void paint(juce::Graphics& g) override
@@ -138,7 +154,10 @@ public:
         g.fillRect(0, 0, w, h);
 
         if (mProcessor && mProcessor->getParam(kPower)->getValue() <= 0.5f)
+        {
+            paintGlass(g, static_cast<float>(w), static_cast<float>(h));
             return;
+        }
 
         {
             juce::Graphics::ScopedSaveState sss(g);
@@ -155,7 +174,8 @@ public:
             }
         }
 
-        paintNavBar(g, w, h, ch, dim);
+        paintNavBar(g, w, h, ch);
+        paintGlass(g, static_cast<float>(w), static_cast<float>(h));
     }
 
     void mouseDown(const juce::MouseEvent& e) override
@@ -570,8 +590,7 @@ private:
                 pathR.startNewSubPath(0.f, interpY(mDisplayR, 0.f));
                 for (float px = 0.5f; px < w; px += 0.5f)
                     pathR.lineTo(px, interpY(mDisplayR, px));
-                g.setColour(dim);
-                g.strokePath(pathR, juce::PathStrokeType(strokeWidth(), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                trace(g, pathR, dim);
             }
 
             // L channel (bright, on top) + peak measurement
@@ -586,8 +605,7 @@ private:
                     float sample = (v2 - y) / v2 * scale;
                     peakL = std::max(peakL, fabsf(sample));
                 }
-                g.setColour(bright);
-                g.strokePath(pathL, juce::PathStrokeType(strokeWidth(), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                trace(g, pathL, bright);
             }
 
             mNavPeakDb = peakL > 1e-10f ? 20.f * log10f(peakL) : -200.f;
@@ -669,7 +687,7 @@ private:
                 float xf = std::round((log10f(freq) - logMin) / logRange * (w - 1));
                 if (xf < 0 || xf >= w) continue;
                 if (m == 1)
-                    g.fillRect(xf, 0.f, 1.f, static_cast<float>(h)); // full line at decades
+                    g.fillRect(xf, 0.f, kGridW, static_cast<float>(h)); // full line at decades
                 else
                     g.fillRect(xf, static_cast<float>(h) - kTickH, kTickW, kTickH); // tick mark
             }
@@ -681,7 +699,7 @@ private:
             if (db > kMaxDb) continue;
             float yf = (1.f - (db - kMinDb) / kDbRange) * (h - 1);
             g.setColour(cGrid());
-            g.fillRect(0.f, std::round(yf), static_cast<float>(w), 1.f);
+            g.fillRect(0.f, std::round(yf), static_cast<float>(w), kGridW);
         }
 
         if (available < 64) return; // not enough data
@@ -704,8 +722,7 @@ private:
         for (float px = step; px < w; px += step)
             specPath.lineTo(px, specYf(px));
 
-        g.setColour(bright);
-        g.strokePath(specPath, juce::PathStrokeType(strokeWidth() * 0.67f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        trace(g, specPath, bright, 0.6f);
     }
 
     // ---- ADSR envelope display (single continuous curve, dynamic zoom) ----
@@ -800,14 +817,14 @@ private:
         {
             float tx = std::round(s * 1000.f / windowMs * (w - 1));
             if (tx > 0.f && tx < w)
-                g.fillRect(tx, static_cast<float>(h - 3), 1.f, 3.f);
+                g.fillRect(tx, static_cast<float>(h - 3), kTickW, 3.f);
         }
 
         // Phase boundary lines (full height, grid color)
         auto drawBoundary = [&](float ms) {
             float x = std::round(ms / windowMs * (w - 1));
             if (x > 0.f && x < w - 1)
-                g.fillRect(x, 0.f, 1.f, static_cast<float>(h));
+                g.fillRect(x, 0.f, kGridW, static_cast<float>(h));
         };
         drawBoundary(msAD);
         drawBoundary(msDS);
@@ -862,8 +879,7 @@ private:
                 }
                 envPath.lineTo(px, msToY(ms));
             }
-            g.setColour(bright);
-            g.strokePath(envPath, juce::PathStrokeType(strokeWidth(), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            trace(g, envPath, bright);
         }
         else
         {
@@ -946,8 +962,7 @@ private:
                 }
                 envPath.lineTo(px, envAtPx(px));
             }
-            g.setColour(bright);
-            g.strokePath(envPath, juce::PathStrokeType(strokeWidth(), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            trace(g, envPath, bright);
         }
     }
 
@@ -1002,7 +1017,7 @@ private:
                 float xf = std::round((log10f(freq) - logMin) / logRange * (w - 1));
                 if (xf < 0 || xf >= w) continue;
                 if (m == 1)
-                    g.fillRect(xf, 0.f, 1.f, static_cast<float>(h));
+                    g.fillRect(xf, 0.f, kGridW, static_cast<float>(h));
                 else
                     g.fillRect(xf, static_cast<float>(h) - kTickH, kTickW, kTickH);
             }
@@ -1013,7 +1028,7 @@ private:
         {
             float yf = (1.f - (db - kMinDb) / kDbRange) * (h - 1);
             g.setColour(db == 0.f ? dim : cGrid());
-            g.fillRect(0.f, std::round(yf), static_cast<float>(w), 1.f);
+            g.fillRect(0.f, std::round(yf), static_cast<float>(w), kGridW);
         }
 
         // Cutoff frequency marker
@@ -1021,7 +1036,7 @@ private:
         {
             g.setColour(dim);
             float xfc = (log10f(fcSlider) - logMin) / logRange * (w - 1);
-            g.fillRect(std::round(xfc), 0.f, 1.f, static_cast<float>(h));
+            g.fillRect(std::round(xfc), 0.f, kGridW, static_cast<float>(h));
         }
 
         // Evaluate and draw magnitude response (normalized to 0 dB at DC)
@@ -1060,8 +1075,7 @@ private:
         for (float px = step; px < w; px += step)
             vcfPath.lineTo(px, dbToY(evalDb(px)));
 
-        g.setColour(bright);
-        g.strokePath(vcfPath, juce::PathStrokeType(strokeWidth(), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        trace(g, vcfPath, bright);
 
         mNavVcfHz = fcSlider;
     }
@@ -1193,6 +1207,9 @@ private:
         static constexpr P PU {-1, -1};
         static constexpr P cA[] = {{0,6},{0,0},{4,0},{4,6},PU,{0,3},{4,3}};
         static constexpr P cE[] = {{4,0},{0,0},{0,6},{4,6},PU,{0,3},{3,3}};
+        static constexpr P cD[] = {{0,0},{3,0},{4,1},{4,5},{3,6},{0,6},{0,0}};
+        static constexpr P cF[] = {{4,0},{0,0},{0,6},PU,{0,3},{3,3}};
+        static constexpr P cI[] = {{1,0},{3,0},PU,{2,0},{2,6},PU,{1,6},{3,6}};
         static constexpr P cK[] = {{0,0},{0,6},PU,{4,0},{0,3},{4,6}};
         static constexpr P cL[] = {{0,0},{0,6},{4,6}};
         static constexpr P cM[] = {{0,6},{0,0},{2,3},{4,0},{4,6}};
@@ -1216,7 +1233,7 @@ private:
 
         struct Glyph { char ch; const P* pts; int n; };
         const Glyph glyphs[] = {
-            {'A',cA,7}, {'E',cE,7}, {'K',cK,6}, {'L',cL,3}, {'M',cM,5},
+            {'A',cA,7}, {'D',cD,7}, {'E',cE,7}, {'F',cF,6}, {'I',cI,8}, {'K',cK,6}, {'O',c0,5}, {'L',cL,3}, {'M',cM,5},
             {'R',cR,8}, {'S',cS,6}, {'T',cT,5}, {'U',cU,4}, {'V',cV,3},
             {'0',c0,5}, {'1',c1,3}, {'2',c2,6}, {'3',c3,8}, {'4',c4,6},
             {'5',c5,6}, {'6',c6,6}, {'7',c7,3}, {'8',c8,8}, {'9',c9,6},
@@ -1247,10 +1264,12 @@ private:
 
         float cx = w * 0.5f;
         float titleH = h * 0.15f;
-        traceStr("ULTRAMASTER", cx, h * 0.15f, titleH);
-        traceStr("KR-106", cx, h * 0.40f, titleH);
-        juce::String ver = juce::String("V") + JucePlugin_VersionString;
-        traceStr(ver.toRawUTF8(), cx, h * 0.70f, h * 0.10f);
+        // GPL v3, section 5a: say that this version is modified, and when. Origin: see MODIFICATIONS.md.
+        traceStr("KR-106 V2", cx, h * 0.12f, titleH);
+        traceStr("MODIFIED FROM", cx, h * 0.38f, h * 0.10f);
+        traceStr("ULTRAMASTER", cx, h * 0.55f, h * 0.10f);
+        juce::String ver = juce::String("V") + JucePlugin_VersionString + " 2026-12-29";
+        traceStr(ver.toRawUTF8(), cx, h * 0.72f, h * 0.10f);
     }
 
     // ---- Patch bank (128 squares in 16x8 grid + nav buttons) ----
@@ -1334,9 +1353,7 @@ private:
             // Fade from 1.0 at beam to 0.1 at max distance (opposite side)
             float glow = 1.0f - 0.9f * static_cast<float>(dist) / static_cast<float>(totalPx);
 
-            g.setColour(juce::Colour(static_cast<uint8_t>(0),
-                                     static_cast<uint8_t>(glow * 255),
-                                     static_cast<uint8_t>(0)));
+            g.setColour(cBlack().interpolatedWith(cBright(), glow));
             g.fillRect(static_cast<float>(mAboutPath[i].x),
                        static_cast<float>(mAboutPath[i].y), 1.f, 1.f);
         }
@@ -1357,51 +1374,24 @@ private:
     }
 
     // ---- Nav bar (shared across all modes) ----
-    void paintNavBar(juce::Graphics& g, int w, int h, int contentH, juce::Colour dim)
+    void paintNavBar(juce::Graphics& g, int w, int h, int contentH)
     {
-        int navY = contentH;
-        int navH = h - navY;
-        int arrowW = navH; // square buttons
-
-        // Top border
-        g.setColour(cGrid());
-        g.fillRect(0, navY, w, 1);
-
-        // Vertical dividers
-        g.fillRect(arrowW, navY, 1, navH);
-        g.fillRect(w - arrowW, navY, 1, navH);
-
-        // Hover highlight
+        // Hover highlight on the arrow under the mouse
         if (mNavHover >= 0)
         {
-            g.setColour(juce::Colour(0, 40, 0));
-            if (mNavHover == 0)
-                g.fillRect(0, navY + 1, arrowW, navH - 1);
-            else
-                g.fillRect(w - arrowW + 1, navY + 1, arrowW - 1, navH - 1);
+            g.setColour(cGrid());
+            g.fillRect(mNavHover == 0 ? 0 : w - kNavH, contentH, kNavH, kNavH);
         }
 
-        // < arrow
-        g.setColour(dim);
-        float ay = navY + navH * 0.5f + 0.5f;
-        float axL = arrowW * 0.5f - 1.f;
-        g.drawLine(axL + 2.f, ay - 3.f, axL - 1.f, ay, 1.f);
-        g.drawLine(axL - 1.f, ay, axL + 2.f, ay + 3.f, 1.f);
-
-        // > arrow
-        float axR = w - arrowW * 0.5f + 1.f;
-        g.drawLine(axR - 2.f, ay - 3.f, axR + 1.f, ay, 1.f);
-        g.drawLine(axR + 1.f, ay, axR - 2.f, ay + 3.f, 1.f);
-
-        // Center label (Segment14 LED font if available)
-        juce::String label = navLabel();
-        g.setColour(dim);
-        if (mTypeface)
-            g.setFont(juce::Font(juce::FontOptions(mTypeface)
-                .withMetricsKind(juce::TypefaceMetricsKind::legacy)).withHeight(6.f));
-        else
-            g.setFont(juce::FontOptions(6.f));
-        g.drawText(label, arrowW, navY + 1, w - arrowW * 2, navH, juce::Justification::centred);
+        const juce::String label = navLabel();
+        auto font = juce::Font(mTypeface ? juce::FontOptions(mTypeface) : juce::FontOptions()).withPointHeight(7.f);
+        const float room = static_cast<float>(w - 2 * kNavH), width = juce::GlyphArrangement::getStringWidth(font, label);
+        g.setColour(cNav());
+        g.setFont(font);
+        g.drawSingleLineText("<", 4, h - 4);
+        g.drawSingleLineText(">", w - 4, h - 4, juce::Justification::right);
+        if (width > room) g.setFont(font.withPointHeight(7.f * room / width)); // SPECTROGRAPH -12dB
+        g.drawSingleLineText(label, w / 2, h - 4, juce::Justification::horizontallyCentred);
     }
 
     juce::String navLabel() const

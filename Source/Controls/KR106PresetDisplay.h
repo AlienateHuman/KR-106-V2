@@ -354,11 +354,10 @@ public:
     {
         int w = getWidth(), h = getHeight();
 
-        // Black background, no border
-        g.setColour(juce::Colour(0, 0, 0));
-        g.fillRect(0, 0, w, h);
+        // Same screen as the scope above it
+        g.fillAll(KR106Theme::bg());
 
-        if (!mProcessor) return;
+        if (!mProcessor || mProcessor->getParam(kPower)->getValue() <= 0.5f) return;
 
         // Get current preset name
         juce::String name;
@@ -372,11 +371,20 @@ public:
             dirty = mProcessor->isCurrentPresetDirty();
         }
 
-        // Draw preset name left-aligned in green (Segment14 font)
+        // Draw preset name left-aligned (Segment14 font), with its phosphor glow.
         // Use drawSingleLineText at a fixed baseline to bypass JUCE font metrics
-        g.setColour(juce::Colour(0, 220, 0));
-        auto font = juce::Font(juce::FontOptions(mTypeface).withMetricsKind(juce::TypefaceMetricsKind::legacy)).withHeight(8.f);
+        auto font = juce::Font(juce::FontOptions(mTypeface)).withPointHeight(9.f);
+        const float room = w - 12.f, width = juce::GlyphArrangement::getStringWidth(font, name);
+        if (width > room) font = font.withPointHeight(9.f * room / width);
         g.setFont(font);
+        g.setColour(juce::Colour(60, 255, 100).withAlpha(0.10f));
+        for (auto d : { juce::Point<float>(-0.6f, 0.f), { 0.6f, 0.f }, { 0.f, -0.6f }, { 0.f, 0.6f } })
+        {
+            juce::Graphics::ScopedSaveState save(g);
+            g.addTransform(juce::AffineTransform::translation(d));
+            g.drawSingleLineText(name, 3, h - 3);
+        }
+        g.setColour(KR106Theme::bright());
         g.drawSingleLineText(name, 3, h - 3);
 
         // Blinking ~ at right edge when preset has been modified
@@ -414,6 +422,20 @@ public:
             changePreset(1);
         else if (wheel.deltaY < 0.f)
             changePreset(-1);
+    }
+
+    static void showLoadError()
+    {
+        juce::SharedResourcePointer<KR106DialogLook> look;
+        // meme fabrication que juce::AlertWindow::showMessageBoxAsync : meme taille, meme place
+        auto* alert = look->createAlertWindow("Load Preset CSV",
+            "This bank could not be copied to the KR106-V2 folder.\nNothing was loaded.", "OK", {}, {},
+            juce::MessageBoxIconType::WarningIcon, 1, nullptr);
+        const auto box = alert->getBounds(), button = alert->getButton(0)->getBounds();
+        alert->setLookAndFeel(look); // refait la mise en page : remettre celle d'origine
+        alert->setBounds(box);
+        alert->getButton(0)->setBounds(button);
+        alert->enterModalState(true, juce::ModalCallbackFunction::create([alert, look](int) { delete alert; }), false);
     }
 
 private:
@@ -520,6 +542,8 @@ private:
         int patch = idx % 8;        // 0-7
 
         auto* alert = new juce::AlertWindow("Save Preset", "Location:", juce::MessageBoxIconType::NoIcon);
+        juce::SharedResourcePointer<KR106DialogLook> look; // garde par la fonction de fermeture
+        alert->setLookAndFeel(look);
         alert->addComboBox("bank", {"A", "B"}, "Bank:");
         alert->addComboBox("group", {"1", "2", "3", "4", "5", "6", "7", "8"}, "Group:");
         alert->addComboBox("patch", {"1", "2", "3", "4", "5", "6", "7", "8"}, "Patch:");
@@ -534,7 +558,7 @@ private:
 
         juce::Component::SafePointer<KR106PresetDisplay> safeThis(this);
         alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, alert](int result)
+            [safeThis, alert, look](int result)
             {
                 if (result == 1 && safeThis != nullptr)
                 {
@@ -577,12 +601,14 @@ private:
         auto* alert = new juce::AlertWindow("Clear Patch",
             "Reset \"" + name + "\" to INIT?",
             juce::MessageBoxIconType::WarningIcon);
+        juce::SharedResourcePointer<KR106DialogLook> look;
+        alert->setLookAndFeel(look);
         alert->addButton("Clear", 1);
         alert->addButton("Cancel", 0);
 
         juce::Component::SafePointer<KR106PresetDisplay> safeThis(this);
         alert->enterModalState(true, juce::ModalCallbackFunction::create(
-            [safeThis, alert](int result)
+            [safeThis, alert, look](int result)
             {
                 if (result == 1 && safeThis != nullptr)
                 {
@@ -610,7 +636,8 @@ private:
             auto result = fc.getResult();
             if (result.existsAsFile())
             {
-                safeThis->mProcessor->reloadPresetsFromFile(result);
+                if (!safeThis->mProcessor->reloadPresetsFromFile(result))
+                    showLoadError();
                 safeThis->repaint();
             }
         });

@@ -20,7 +20,7 @@ public:
     static juce::File getAppDataDir()
     {
         return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-            .getChildFile("KR106");
+            .getChildFile("KR106-V2");
     }
 
     static juce::File getDefaultCSVPath()
@@ -31,6 +31,21 @@ public:
     static juce::File getSettingsFile()
     {
         return getAppDataDir().getChildFile("settings.json");
+    }
+
+    // KR-106 V2 : une banque choisie ailleurs est d'abord copiee dans notre dossier, et c'est
+    // la copie qui sert ensuite. Sauver un son n'ecrit donc jamais dans le fichier d'origine
+    // (par exemple la banque du KR-106 officiel). Ne remplace jamais une banque existante.
+    // Retourne un fichier vide si la copie echoue.
+    static juce::File importBank(const juce::File& source)
+    {
+        auto dir = getAppDataDir();
+        if (source.isAChildOf(dir)) return source;
+        if (!dir.createDirectory()) return {};
+        auto copy = dir.getChildFile(source.getFileName()).getNonexistentSibling();
+        if (!source.copyFileTo(copy)) return {};
+        copy.setReadOnly(false);
+        return copy;
     }
 
     // Returns the active CSV path (persisted or default)

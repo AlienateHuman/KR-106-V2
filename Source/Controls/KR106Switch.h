@@ -3,22 +3,22 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "KR106Skin.h"
 #include "KR106Tooltip.h"
 #include "PluginProcessor.h"
 
 // ============================================================================
-// KR106Switch — Vertical bitmap-based multi-position switch.
-// Always uses the 3-way sprite sheet (3 frames stacked vertically, @2x).
-// For 2-way params: displays frames 0 and 2 (skipping middle).
+// KR106Switch — Vertical multi-position switch.
+// For 2-way params: shows positions 0 and 2 (skipping middle).
 // Click cycles through states; vertical drag snaps to nearest position.
 // ============================================================================
-class KR106Switch : public juce::Component
+class KR106Switch : public KR106SkinnedControl
 {
 public:
-    KR106Switch(juce::RangedAudioParameter* param, const juce::Image& spriteSheet,
+    KR106Switch(KR106Skin& skin, juce::RangedAudioParameter* param,
                 int numPositions, KR106Tooltip* tip = nullptr)
-        : mParam(param)
-        , mSpriteSheet(spriteSheet)
+        : KR106SkinnedControl(skin)
+        , mParam(param)
         , mNumPositions(numPositions)
         , mTooltip(tip)
     {
@@ -27,24 +27,10 @@ public:
     void setMidiLearn(KR106AudioProcessor* proc, int paramIdx)
     { mProcessor = proc; mParamIdx = paramIdx; }
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        float val = mParam ? mParam->getValue() : 0.f;
-        int pos = (int)std::round(val * (mNumPositions - 1));
-        pos = juce::jlimit(0, mNumPositions - 1, pos);
-
-        // Map position to sprite frame: 2-way uses frames 0,2; 3-way uses 0,1,2
-        int spriteIdx = (mNumPositions == 2) ? (pos == 0 ? 0 : 2) : pos;
-
-        int frameW2x = mSpriteSheet.getWidth();
-        int frameH2x = mSpriteSheet.getHeight() / 3; // always 3 frames in sheet
-        float frameW = frameW2x / 2.f;
-        float frameH = frameH2x / 2.f;
-
-        g.drawImage(mSpriteSheet,
-                    0.f, 0.f, frameW, frameH,
-                    0, spriteIdx * frameH2x, frameW2x, frameH2x);
-
+        const int pos = currentIdx(), image = mNumPositions == 2 ? pos * 2 : pos;
+        mSkin.paint(g, *this, static_cast<KR106Skin::Piece>(KR106Skin::kLevierV0 + image), 4.5f, 12.f);
         paintMidiLearnBorder(g);
     }
 
@@ -91,10 +77,7 @@ public:
         float totalDrag = e.position.y - mDragStartY;
         if (std::abs(totalDrag) > 3.f) mDragged = true;
 
-        int frameH2x = mSpriteSheet.getHeight() / 3;
-        float frameH = frameH2x / 2.f;
-
-        int steps = (int)(totalDrag / (frameH * 0.5f));
+        int steps = (int)(totalDrag / 12.f); // one position every 12 px
         int newIdx = mDragStartIdx + steps;
         newIdx = juce::jlimit(0, mNumPositions - 1, newIdx);
 
@@ -130,7 +113,7 @@ private:
         if (mProcessor && mParamIdx >= 0
             && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) == mParamIdx)
         {
-            g.setColour(juce::Colour(0, 255, 0));
+            g.setColour(KR106Theme::bright());
             g.drawRect(getLocalBounds(), 1);
         }
     }
@@ -153,7 +136,6 @@ private:
     KR106AudioProcessor* mProcessor = nullptr;
     int mParamIdx = -1;
     KR106Tooltip* mTooltip = nullptr;
-    juce::Image mSpriteSheet;
     int mNumPositions = 2;
     float mDragStartY = 0.f;
     int mDragStartIdx = 0;
@@ -161,18 +143,17 @@ private:
 };
 
 // ============================================================================
-// KR106HorizontalSwitch — Horizontal bitmap-based multi-position switch.
-// Always uses the 3-way horizontal sprite sheet (3 frames stacked vertically, @2x).
-// For 2-way params: displays frames 0 and 2 (skipping middle).
+// KR106HorizontalSwitch — Horizontal multi-position switch.
+// For 2-way params: shows positions 0 and 2 (skipping middle).
 // Drag is horizontal instead of vertical.
 // ============================================================================
-class KR106HorizontalSwitch : public juce::Component
+class KR106HorizontalSwitch : public KR106SkinnedControl
 {
 public:
-    KR106HorizontalSwitch(juce::RangedAudioParameter* param, const juce::Image& spriteSheet,
+    KR106HorizontalSwitch(KR106Skin& skin, juce::RangedAudioParameter* param,
                           int numPositions, KR106Tooltip* tip = nullptr)
-        : mParam(param)
-        , mSpriteSheet(spriteSheet)
+        : KR106SkinnedControl(skin)
+        , mParam(param)
         , mNumPositions(numPositions)
         , mTooltip(tip)
     {
@@ -181,24 +162,10 @@ public:
     void setMidiLearn(KR106AudioProcessor* proc, int paramIdx)
     { mProcessor = proc; mParamIdx = paramIdx; }
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        float val = mParam ? mParam->getValue() : 0.f;
-        int pos = (int)std::round(val * (mNumPositions - 1));
-        pos = juce::jlimit(0, mNumPositions - 1, pos);
-
-        // Map position to sprite frame: 2-way uses frames 0,2; 3-way uses 0,1,2
-        int spriteIdx = (mNumPositions == 2) ? (pos == 0 ? 0 : 2) : pos;
-
-        int frameW2x = mSpriteSheet.getWidth();
-        int frameH2x = mSpriteSheet.getHeight() / 3; // always 3 frames in sheet
-        float frameW = frameW2x / 2.f;
-        float frameH = frameH2x / 2.f;
-
-        g.drawImage(mSpriteSheet,
-                    0.f, 0.f, frameW, frameH,
-                    0, spriteIdx * frameH2x, frameW2x, frameH2x);
-
+        const int pos = currentIdx(), image = mNumPositions == 2 ? pos * 2 : pos;
+        mSkin.paint(g, *this, static_cast<KR106Skin::Piece>(KR106Skin::kLevierH0 + image), 12.f, 4.5f);
         paintMidiLearnBorder(g);
     }
 
@@ -245,9 +212,7 @@ public:
         float totalDrag = e.position.x - mDragStartX;
         if (std::abs(totalDrag) > 3.f) mDragged = true;
 
-        float frameW = mSpriteSheet.getWidth() / 2.f;
-
-        int steps = (int)(totalDrag / (frameW * 0.5f));
+        int steps = (int)(totalDrag / 12.f); // one position every 12 px
         int newIdx = mDragStartIdx + steps;
         newIdx = juce::jlimit(0, mNumPositions - 1, newIdx);
 
@@ -283,7 +248,7 @@ private:
         if (mProcessor && mParamIdx >= 0
             && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) == mParamIdx)
         {
-            g.setColour(juce::Colour(0, 255, 0));
+            g.setColour(KR106Theme::bright());
             g.drawRect(getLocalBounds(), 1);
         }
     }
@@ -306,7 +271,6 @@ private:
     KR106AudioProcessor* mProcessor = nullptr;
     int mParamIdx = -1;
     KR106Tooltip* mTooltip = nullptr;
-    juce::Image mSpriteSheet;
     int mNumPositions = 2;
     float mDragStartX = 0.f;
     int mDragStartIdx = 0;

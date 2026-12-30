@@ -3,62 +3,39 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "KR106Skin.h"
 #include "KR106Tooltip.h"
 #include "PluginProcessor.h"
 
-// Draw a 3D bevel button (pixel-perfect, no AA).
-// Types: 0=Cream, 1=Yellow, 2=Orange.
-// When pressed: highlight and shadow swap.
-static inline void DrawKR106Button(juce::Graphics& g, float l, float t, float r, float b, int type, bool pressed)
+// Couleur d'un bouton : elle peut changer avec la facade (60 / 106)
+enum class KR106ButtonColour { cream, yellowOrCream, yellowOrTeal, orange };
+
+// Bouton de 17 x 19, centre en (cx, cy) dans le controle c. Enfonce, il descend un peu.
+static inline void paintKR106Button(juce::Graphics& g, KR106Skin& skin, const juce::Component& c,
+                                    KR106ButtonColour colour, bool pressed, float cx, float cy)
 {
-    struct ColorTriplet { juce::Colour highlight, face, shadow; };
-
-    static const ColorTriplet colors[3] = {
-        { juce::Colour(253, 247, 203), juce::Colour(220, 220, 178), juce::Colour(178, 179, 144) }, // Cream
-        { juce::Colour(253, 247, 203), juce::Colour(228, 229, 88),  juce::Colour(180, 179, 69)  }, // Yellow
-        { juce::Colour(253, 247, 203), juce::Colour(240, 173, 56),  juce::Colour(180, 126, 41)  }, // Orange
-    };
-
-    const auto& c = colors[type];
-    const auto hi = pressed ? c.shadow : c.highlight;
-    const auto lo = pressed ? c.highlight : c.shadow;
-    const auto black = juce::Colour(0, 0, 0);
-
-    // Face fill
-    g.setColour(c.face);
-    g.fillRect(l + 2, t + 2, r - l - 4, b - t - 4);
-
-    // 3D bevel — top/left = highlight, bottom/right = shadow
-    g.setColour(hi);
-    g.fillRect(l + 1, t + 1, r - l - 2, 1.f);   // top highlight
-    g.fillRect(l + 1, t + 1, 1.f, b - t - 2);    // left highlight
-    g.setColour(lo);
-    g.fillRect(l + 2, b - 2, r - l - 3, 1.f);    // bottom shadow
-    g.fillRect(r - 2, t + 2, 1.f, b - t - 3);    // right shadow
-
-    // 1px black border
-    g.setColour(black);
-    g.fillRect(l, t, r - l, 1.f);                 // top
-    g.fillRect(l, b - 1, r - l, 1.f);             // bottom
-    g.fillRect(l, t, 1.f, b - t);                 // left
-    g.fillRect(r - 1, t, 1.f, b - t);             // right
+    int piece = KR106Skin::kBoutonOrange;
+    if (colour == KR106ButtonColour::cream)         piece = KR106Skin::kBoutonCreme;
+    if (colour == KR106ButtonColour::yellowOrCream) piece = skin.j106 ? KR106Skin::kBoutonCreme : KR106Skin::kBoutonJaune;
+    if (colour == KR106ButtonColour::yellowOrTeal)  piece = skin.j106 ? KR106Skin::kBoutonSarcelle : KR106Skin::kBoutonJaune;
+    if (pressed) piece += KR106Skin::kBoutonCremeEnfonce - KR106Skin::kBoutonCreme;
+    skin.paint(g, c, static_cast<KR106Skin::Piece>(piece), cx, cy + (pressed ? 0.6f : 0.f));
 }
 
 // ============================================================================
 // KR106ButtonLED — Button with LED indicator above it.
 // Total size: 17x28 (LED 9x9 at top, button 17x19 below).
-// LED image is @2x, 18x36, 2 frames stacked vertically (frame 0=off, frame 1=on).
 // LED is on when param value > 0.5 AND power param value > 0.5.
 // ============================================================================
-class KR106ButtonLED : public juce::Component
+class KR106ButtonLED : public KR106SkinnedControl
 {
 public:
-    KR106ButtonLED(juce::RangedAudioParameter* param, int buttonType,
-                   const juce::Image& ledImage, juce::RangedAudioParameter* powerParam,
+    KR106ButtonLED(KR106Skin& skin, juce::RangedAudioParameter* param, KR106ButtonColour colour,
+                   juce::RangedAudioParameter* powerParam,
                    KR106Tooltip* tip = nullptr)
-        : mParam(param)
-        , mButtonType(buttonType)
-        , mLedImage(ledImage)
+        : KR106SkinnedControl(skin)
+        , mParam(param)
+        , mColour(colour)
         , mPowerParam(powerParam)
         , mTooltip(tip)
     {
@@ -67,32 +44,18 @@ public:
     void setMidiLearn(KR106AudioProcessor* proc, int paramIdx)
     { mProcessor = proc; mParamIdx = paramIdx; }
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        // LED at (4, 0), 9x9
-        // ledImage is 18x36 @2x, 2 frames stacked vertically
-        bool powered = mPowerParam && mPowerParam->getValue() > 0.5f;
-        bool on = powered && mParam && mParam->getValue() > 0.5f;
-
-        int frameW2x = mLedImage.getWidth();   // 18
-        int frameH2x = mLedImage.getHeight() / 2; // 18 per frame
-        int frameY2x = on ? frameH2x : 0;     // frame 1 = on, frame 0 = off
-
-        float ledW = frameW2x / 2.f; // 9
-        float ledH = frameH2x / 2.f; // 9
-
-        g.drawImage(mLedImage,
-                    4.f, 0.f, ledW, ledH,          // dest: 1x coords
-                    0, frameY2x, frameW2x, frameH2x); // src: 2x coords
-
-        // Button at (0, 9), 17x19
-        DrawKR106Button(g, 0.f, 9.f, 17.f, 28.f, mButtonType, mPressed);
+        const bool powered = mPowerParam && mPowerParam->getValue() > 0.5f;
+        const bool on = powered && mParam && mParam->getValue() > 0.5f;
+        paintKR106Button(g, mSkin, *this, mColour, mPressed, 8.5f, 18.5f);
+        mSkin.paint(g, *this, on ? KR106Skin::kTemoinAllume : KR106Skin::kTemoinEteint, 8.5f, 4.5f);
 
         // Green border when in MIDI learn mode
         if (mProcessor && mParamIdx >= 0
             && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) == mParamIdx)
         {
-            g.setColour(juce::Colour(0, 255, 0));
+            g.setColour(KR106Theme::bright());
             g.drawRect(getLocalBounds(), 1);
         }
     }
@@ -163,30 +126,24 @@ private:
     KR106AudioProcessor* mProcessor = nullptr;
     int mParamIdx = -1;
     KR106Tooltip* mTooltip = nullptr;
-    int mButtonType = 0;
-    juce::Image mLedImage;
+    KR106ButtonColour mColour;
     bool mPressed = false;
 };
 
 // ============================================================================
 // KR106ClipLED — Standalone LED that lights when a level exceeds a threshold.
 // Driven from timerCallback by reading an atomic peak value.
-// Size: 9x9 @1x (uses same 18x36 @2x two-frame strip as ButtonLED).
+// Size: 9x9 (same LED as ButtonLED).
 // ============================================================================
-class KR106ClipLED : public juce::Component
+class KR106ClipLED : public KR106SkinnedControl
 {
 public:
-    KR106ClipLED(const juce::Image& ledImage, float threshold)
-        : mLedImage(ledImage), mThreshold(threshold) {}
+    KR106ClipLED(KR106Skin& skin, float threshold)
+        : KR106SkinnedControl(skin), mThreshold(threshold) {}
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        int frameW2x = mLedImage.getWidth();
-        int frameH2x = mLedImage.getHeight() / 2;
-        int frameY2x = mLit ? frameH2x : 0;
-        g.drawImage(mLedImage,
-                    0.f, 0.f, frameW2x / 2.f, frameH2x / 2.f,
-                    0, frameY2x, frameW2x, frameH2x);
+        mSkin.paint(g, *this, mLit ? KR106Skin::kTemoinAllume : KR106Skin::kTemoinEteint, 4.5f, 4.5f);
     }
 
     // Call from timerCallback with the current peak value
@@ -197,7 +154,6 @@ public:
     }
 
 private:
-    juce::Image mLedImage;
     float mThreshold;
     bool mLit = false;
 };
@@ -206,18 +162,19 @@ private:
 // KR106ChorusOff — Cream button that turns off both Chorus I and Chorus II.
 // Size: 17x19.
 // ============================================================================
-class KR106ChorusOff : public juce::Component
+class KR106ChorusOff : public KR106SkinnedControl
 {
 public:
-    KR106ChorusOff(juce::RangedAudioParameter* chorusI, juce::RangedAudioParameter* chorusII)
-        : mChorusI(chorusI)
+    KR106ChorusOff(KR106Skin& skin, juce::RangedAudioParameter* chorusI, juce::RangedAudioParameter* chorusII)
+        : KR106SkinnedControl(skin)
+        , mChorusI(chorusI)
         , mChorusII(chorusII)
     {
     }
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        DrawKR106Button(g, 0.f, 0.f, 17.f, 19.f, 0 /*Cream*/, mPressed);
+        paintKR106Button(g, mSkin, *this, KR106ButtonColour::cream, mPressed, 8.5f, 9.5f);
     }
 
     void mouseDown(const juce::MouseEvent& /*e*/) override

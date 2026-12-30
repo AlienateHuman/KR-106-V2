@@ -4,6 +4,8 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <functional>
 
+#include "KR106Skin.h"
+
 class KR106AudioProcessor;
 
 // Pixel-perfect drawing helpers
@@ -31,35 +33,16 @@ static inline void PixelRect(juce::Graphics& g, juce::Colour c, float l, float t
 // KR106PowerSwitch -- 15x19 toggle switch (power on/off)
 // Port of KR106PowerSwitchControl from iPlug2
 // ============================================================================
-class KR106PowerSwitch : public juce::Component
+class KR106PowerSwitch : public KR106SkinnedControl
 {
 public:
-    KR106PowerSwitch(juce::RangedAudioParameter* param) : mParam(param) {}
+    KR106PowerSwitch(KR106Skin& skin, juce::RangedAudioParameter* param)
+        : KR106SkinnedControl(skin), mParam(param) {}
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        const auto black = juce::Colour(0, 0, 0);
-        const auto gray  = juce::Colour(128, 128, 128);
-        const auto red   = juce::Colour(255, 0, 0);
-
-        bool on = mParam && mParam->getValue() > 0.5f;
-
-        // Black background
-        g.setColour(black);
-        g.fillRect(0.f, 0.f, 15.f, 19.f);
-
-        // Gray pixel rect border
-        PixelRect(g, gray, 2.f, 2.f, 13.f, 17.f);
-
-        if (on)
-        {
-            HLine(g, gray, 4.f, 11.f, 11.f);
-            HLine(g, red,  5.5f, 13.f, 10.f);
-        }
-        else
-        {
-            HLine(g, gray, 4.f, 5.f, 11.f);
-        }
+        const bool on = mParam && mParam->getValue() > 0.5f;
+        mSkin.paint(g, *this, on ? KR106Skin::kPower : KR106Skin::kPowerEteint, 7.5f, 9.5f);
     }
 
     void mouseDown(const juce::MouseEvent&) override
@@ -95,19 +78,18 @@ public:
     void paint(juce::Graphics& g) override
     {
         if (!mDrawable) return;
-        auto bounds = getLocalBounds().toFloat().reduced(2.f);
 
         // Glow behind icon on hover
         if (mHover)
         {
-            g.setColour(juce::Colour(0, 180, 0).withAlpha(0.25f));
+            g.setColour(KR106Theme::mid().withAlpha(0.25f));
             g.fillEllipse(getLocalBounds().toFloat().reduced(1.f));
         }
 
         auto copy = mDrawable->createCopy();
-        auto colour = mHover ? juce::Colour(0, 200, 0) : juce::Colour(255, 255, 255);
+        auto colour = mHover ? KR106Theme::bright() : juce::Colour(0xffe9e7e2);
         copy->replaceColour(juce::Colour(0x5a, 0x5a, 0x5a), colour);
-        copy->drawWithin(g, bounds, juce::RectanglePlacement::centred, 1.0f);
+        copy->draw(g, 1.f, juce::AffineTransform::scale(0.625f).translated(1.5f, 1.5f)); // 24 -> 15 px
     }
 
     void mouseEnter(const juce::MouseEvent&) override { mHover = true; repaint(); }

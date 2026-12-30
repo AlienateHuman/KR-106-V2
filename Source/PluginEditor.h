@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Controls/KR106Skin.h"
 #include "Controls/KR106Slider.h"
 #include "Controls/KR106Button.h"
 #include "Controls/KR106Switch.h"
@@ -43,10 +44,11 @@ private:
     void timerCallback() override;
     void applyScale(float s, bool resizeWindow = true);
     void advanceMidiLearn(int dir);
+    bool wants106() const { return mProcessor.getParam(kAdsrMode)->getValue() > 0.5f; }
 
     KR106AudioProcessor& mProcessor;
-    juce::Image mBackground;
-    juce::Component mContent; // inner wrapper; all controls are children of this
+    KR106Skin mSkin; // mSkin.j106 : facade affichee ; suit le reglage 60/106 (voir timerCallback)
+    KR106SkinLayer mContent; // inner wrapper; all controls are children of this
 
     juce::OwnedArray<juce::Component> mControls;
     struct LearnableControl { int paramIdx; juce::Component* ctrl; };
@@ -65,6 +67,7 @@ private:
     bool mNeedChevronRestore = true;
     bool mWasActive = true;
     int mRepaintDivider = 0;
+    juce::uint32 mLastResize = 0; // l'habillage redevient net quand la taille ne bouge plus
 
     juce::Typeface::Ptr mMenuTypeface;
     std::unique_ptr<KR106MenuSheet> mSettingsMenu;

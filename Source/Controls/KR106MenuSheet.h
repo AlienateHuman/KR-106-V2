@@ -2,52 +2,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "BinaryData.h"
+#include "KR106Theme.h"
 #include <functional>
 #include <vector>
-
-// ============================================================================
-// KR106Theme — shared LED menu drawing constants and helpers
-// ============================================================================
-namespace KR106Theme
-{
-    inline constexpr int kTextOffset = 2;  // px up from cell bottom for text baseline
-
-    inline juce::Colour bg()        { return juce::Colour(0, 0, 0); }
-    inline juce::Colour bright()    { return juce::Colour(0, 255, 0); }
-    inline juce::Colour dim()       { return juce::Colour(0, 160, 0); }
-    inline juce::Colour disabled()  { return juce::Colour(0, 90, 0); }
-    inline juce::Colour hoverBg()   { return juce::Colour(0, 60, 0); }
-    inline juce::Colour grid()      { return juce::Colour(0, 40, 0); }
-    inline juce::Colour border()    { return juce::Colour(0, 100, 0); }
-
-    inline juce::Font ledFont(juce::Typeface::Ptr tf)
-    {
-        return juce::Font(juce::FontOptions(tf)
-            .withMetricsKind(juce::TypefaceMetricsKind::legacy)).withHeight(8.f);
-    }
-
-    // Draw a single cell: hover fill + coloured text at baseline
-    inline void drawCell(juce::Graphics& g, const juce::String& text,
-                         int x, int y, int w, int h, bool hover, bool active)
-    {
-        if (active)
-        {
-            g.setColour(bright());
-            g.fillRect(x, y, w, h);
-            g.setColour(bg());
-        }
-        else
-        {
-            if (hover)
-            {
-                g.setColour(hoverBg());
-                g.fillRect(x, y, w, h);
-            }
-            g.setColour(bright());
-        }
-        g.drawSingleLineText(text, x + 4, y + h - kTextOffset);
-    }
-}
 
 // ============================================================================
 // KR106MenuSheet — custom popup menu with black background and green LED font.

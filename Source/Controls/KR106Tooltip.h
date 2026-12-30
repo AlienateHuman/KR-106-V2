@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "KR106Theme.h"
 
 // Apple AU hosts (Logic, GarageBand) have a long-standing bug where
 // [NSCursor set] succeeds but the visual cursor doesn't update until
@@ -77,11 +78,8 @@ public:
 
     void paint(juce::Graphics& g) override
     {
-        g.setColour(juce::Colour(0, 0, 0));
-        g.fillRect(getLocalBounds());
-        g.setColour(juce::Colour(128, 128, 128));
-        g.drawRect(getLocalBounds());
-        g.setColour(juce::Colour(255, 255, 255));
+        KR106Theme::bubble(g, getLocalBounds());
+        g.setColour(KR106Theme::bubbleText());
         g.setFont(mFont);
         if (mLine2.isEmpty())
         {
@@ -91,7 +89,7 @@ public:
         {
             int half = getHeight() / 2;
             g.drawText(mText, 0, 0, getWidth(), half, juce::Justification::centred);
-            g.setColour(juce::Colour(160, 160, 160));
+            g.setColour(KR106Theme::bubbleText2());
             g.drawText(mLine2, 0, half, getWidth(), half, juce::Justification::centred);
         }
     }

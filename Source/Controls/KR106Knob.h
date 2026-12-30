@@ -3,30 +3,24 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "KR106Skin.h"
 #include "KR106Tooltip.h"
 #include "PluginProcessor.h"
 
 // ============================================================================
-// KR106Knob — Bitmap knob with manhattan distance drag.
-// Sprite sheet is @2x, N frames in a horizontal strip.
-// Frame count is auto-detected: numFrames = imageWidth / imageHeight.
+// KR106Knob — Knob with manhattan distance drag.
 // Both vertical and horizontal mouse movement contribute to the value.
 // Up and right increase; down and left decrease.
 // ============================================================================
-class KR106Knob : public juce::Component
+class KR106Knob : public KR106SkinnedControl
 {
 public:
-    KR106Knob(juce::RangedAudioParameter* param, const juce::Image& spriteSheet,
-              KR106Tooltip* tip = nullptr, int numFrames = 0)
-        : mParam(param)
-        , mSpriteSheet(spriteSheet)
+    KR106Knob(KR106Skin& skin, juce::RangedAudioParameter* param, KR106Tooltip* tip = nullptr)
+        : KR106SkinnedControl(skin)
+        , mParam(param)
         , mTooltip(tip)
-        , mNumFrames(numFrames > 0 ? numFrames
-                     : (spriteSheet.getHeight() > 0 ? spriteSheet.getWidth() / spriteSheet.getHeight() : 32))
     {
     }
-
-    void setBackgroundImage(const juce::Image& img) { mBgImage = img; }
 
     void setMidiLearn(KR106AudioProcessor* proc, int paramIdx)
     { mProcessor = proc; mParamIdx = paramIdx; }
@@ -39,40 +33,20 @@ public:
     // per gesture rather than on every drag-pixel value change.
     std::function<void()> onDragEnd;
 
-    void paint(juce::Graphics& g) override
+    void paintSkin(juce::Graphics& g) override
     {
-        float val = mParam ? mParam->getValue() : 0.f;
-        int maxIdx = mNumFrames - 1;
-        int idx = (int)std::round(val * (float)maxIdx);
-        idx = juce::jlimit(0, maxIdx, idx);
-
-        int frameW2x = mSpriteSheet.getWidth() / mNumFrames;
-        int h2x = mSpriteSheet.getHeight();
-        float frameW = frameW2x / 2.f;
-        float frameH = h2x / 2.f;
-
-        float w = (float)getWidth();
-        float h = (float)getHeight();
-
-        if (mBgImage.isValid())
-        {
-            g.drawImage(mBgImage,
-                        0.f, 0.f, w, h,
-                        0, 0, mBgImage.getWidth(), mBgImage.getHeight());
-        }
-
-        // Centre sprite within bounds
-        float ox = (w - frameW) * 0.5f;
-        float oy = (h - frameH) * 0.5f;
-        g.drawImage(mSpriteSheet,
-                    ox, oy, frameW, frameH,                        // dest: 1x
-                    idx * frameW2x, 0, frameW2x, h2x);            // src: 2x
+        const float cx = 14.f, cy = 13.5f, val = mParam ? mParam->getValue() : 0.f;
+        mSkin.paint(g, *this, KR106Skin::kBoutonRond, cx, cy);
+        juce::Path mark; // trait du bouton : vertical au centre, 4,7 radians d'un bout a l'autre
+        mark.addRectangle(-0.55f, -6.f, 1.1f, 4.6f);
+        g.setColour(juce::Colour(0xff17171a));
+        g.fillPath(mark, juce::AffineTransform::rotation((val - 0.5f) * 4.7f).translated(cx, cy));
 
         // Green border when in MIDI learn mode
         if (mProcessor && mParamIdx >= 0
             && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) == mParamIdx)
         {
-            g.setColour(juce::Colour(0, 255, 0));
+            g.setColour(KR106Theme::bright());
             g.drawRect(getLocalBounds(), 1);
         }
     }
@@ -198,13 +172,8 @@ public:
         if (!parent) return;
 
         mEditor = std::make_unique<juce::TextEditor>();
-        mEditor->setLookAndFeel(&getEditBoxLnF());
         mEditor->setFont(juce::FontOptions(11.f));
-        mEditor->setColour(juce::TextEditor::backgroundColourId, juce::Colour(0, 0, 0));
-        mEditor->setColour(juce::TextEditor::textColourId, juce::Colour(255, 255, 255));
-        mEditor->setColour(juce::TextEditor::outlineColourId, juce::Colour(128, 128, 128));
-        mEditor->setColour(juce::TextEditor::focusedOutlineColourId, juce::Colour(128, 128, 128));
-        mEditor->setColour(juce::TextEditor::highlightColourId, juce::Colour(80, 80, 80));
+        KR106EditBoxLook::apply(*mEditor);
         mEditor->setJustification(juce::Justification::centred);
 
         juce::String displayText = mParam->getCurrentValueAsText();
@@ -289,16 +258,6 @@ private:
             parent->removeChildComponent(editor.get());
     }
 
-    struct EditBoxLnF : juce::LookAndFeel_V4
-    {
-        void drawTextEditorOutline(juce::Graphics& g, int w, int h, juce::TextEditor&) override
-        {
-            g.setColour(juce::Colour(128, 128, 128));
-            g.drawRect(0, 0, w, h, 1);
-        }
-    };
-    static EditBoxLnF& getEditBoxLnF() { static EditBoxLnF lnf; return lnf; }
-
     static int findNumericEnd(const juce::String& text)
     {
         int i = 0, len = text.length();
@@ -310,12 +269,9 @@ private:
     }
 
     juce::RangedAudioParameter* mParam = nullptr;
-    juce::Image mSpriteSheet;
     KR106Tooltip* mTooltip = nullptr;
     KR106AudioProcessor* mProcessor = nullptr;
     int mParamIdx = -1;
-    int mNumFrames = 32;
-    juce::Image mBgImage;
     float mAccumVal = 0.f;
     float mLastRawDelta = 0.f;
     bool mDragging = false;

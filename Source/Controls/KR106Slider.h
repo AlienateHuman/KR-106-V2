@@ -3,17 +3,16 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "KR106Skin.h"
 #include "KR106Tooltip.h"
 #include "PluginProcessor.h"
 
-// Pixel-perfect vertical fader — port of KR106SliderControl from iPlug2.
-// 13×49 draw area: white/gray tick marks, black well, gray thumb.
-class KR106Slider : public juce::Component
+// Curseur vertical : reperes, fente et poignee de l'habillage. Zone de 19 x 49.
+class KR106Slider : public KR106SkinnedControl
 {
 public:
-  KR106Slider(juce::RangedAudioParameter* param, KR106Tooltip* tip = nullptr,
-              const juce::Image& handleImg = {})
-    : mParam(param), mTooltip(tip), mHandleImg(handleImg) {}
+  KR106Slider(KR106Skin& skin, juce::RangedAudioParameter* param, KR106Tooltip* tip = nullptr)
+    : KR106SkinnedControl(skin), mParam(param), mTooltip(tip) {}
 
   void setMidiLearn(KR106AudioProcessor* proc, int paramIdx)
   { mProcessor = proc; mParamIdx = paramIdx; }
@@ -21,71 +20,32 @@ public:
   // Extra right-side pixel for tick marks (fills gap to adjacent slider)
   void setExtraRight(int px) { mExtraRight = px; }
 
+  // Un repere de largeur w sur la ligne y (memes couleurs et epaisseur que sur la facade)
+  static void tick(juce::Graphics& g, bool strong, float x, float y, float w)
+  {
+    g.setColour(strong ? juce::Colour(232, 231, 226) : juce::Colour(150, 150, 148).withAlpha(0.85f));
+    g.fillRect(x, y + 0.15f, w, 0.7f);
+  }
+
   // Override to customize tick marks. Default: 11 evenly spaced marks,
   // lines 0/5/10 bright, others dim.
   virtual void paintTickMarks(juce::Graphics& g)
   {
-    auto bright = juce::Colour(219, 219, 219);
-    auto dim    = juce::Colour(126, 126, 126);
-    float tw = 17.f + static_cast<float>(mExtraRight);
     for (int i = 0; i <= 10; i++)
-    {
-      float y = std::round(44.f - i * 4.f);
-      g.setColour((i == 0 || i == 5 || i == 10) ? bright : dim);
-      g.fillRect(1.f, y, tw, 1.f);
-    }
+      tick(g, i % 5 == 0, 1.f, 44.f - i * 4.f, 17.f + mExtraRight);
   }
 
-  void paint(juce::Graphics& g) override
+  void paintSkin(juce::Graphics& g) override
   {
     paintTickMarks(g);
-
-    auto hLine = [&](juce::Colour c, float x1, float y, float x2) {
-      g.setColour(c); g.fillRect(x1, y, x2 - x1, 1.f);
-    };
-    auto vLine = [&](juce::Colour c, float x, float y1, float y2) {
-      g.setColour(c); g.fillRect(x, y1, 1.f, y2 - y1);
-    };
-    auto pixelRect = [&](juce::Colour c, float l, float t, float r, float b) {
-      hLine(c, l, t, r); hLine(c, l, b - 1.f, r);
-      vLine(c, l, t, b); vLine(c, r - 1.f, t, b);
-    };
-
-    const auto white = juce::Colour(255, 255, 255);
-    const auto black = juce::Colour(0, 0, 0);
-    const auto dark  = juce::Colour(34, 34, 34);
-
-    // Well (centered in 19px: offset 3px from 13px layout)
-    static constexpr float kOfs = 3.f;
- 
-    g.setColour(dark);
-    g.fillRect(4.f + kOfs, 1.f, 5.f, 47.f);
-    hLine(dark, 5 + kOfs, 0, 8 + kOfs);  
-    hLine(dark, 5 + kOfs, 48, 8 + kOfs);
-    g.setColour(black);
-    g.fillRect(6.f + kOfs, 2.f, 1.f, 45.f);
-
-    // Handle
-    float val = mParam ? mParam->getValue() : 0.f;
-    float fy = std::round(44.f - val * 40.f);
-
-    if (mHandleImg.isValid())
-    {
-      float hw = mHandleImg.getWidth() / 2.f;
-      float hh = mHandleImg.getHeight() / 2.f;
-      float hx = std::floor((19.f - hw) * 0.5f);
-      g.drawImage(mHandleImg,
-                  hx, fy - hh * 0.5f + 1.f, hw, hh,
-                  0, 0, mHandleImg.getWidth(), mHandleImg.getHeight());
-    }
-    else
-    {
-      pixelRect(black, 1.f + kOfs, fy - 2, 12.f + kOfs, fy + 3);
-      hLine(dark, 2 + kOfs, fy - 1, 11 + kOfs);
-      hLine(dark, 2 + kOfs, fy + 1, 11 + kOfs);
-      hLine(white, 2 + kOfs, fy, 11 + kOfs);
-    }
-
+    // Fente (celle de la facade est sous les reperes)
+    g.setColour(juce::Colour(9, 9, 10));
+    g.fillRoundedRectangle(7.4f, 0.2f, 4.2f, 48.6f, 2.f);
+    g.setColour(juce::Colour(52, 52, 55).withAlpha(0.35f));
+    g.fillRect(10.3f, 2.5f, 0.6f, 44.f);
+    // Poignee : suit la valeur au pixel d'ecran pres, pas au pixel de base
+    const float val = mParam ? mParam->getValue() : 0.f;
+    mSkin.paint(g, *this, KR106Skin::kCurseur, 9.5f, 44.5f - val * 40.f);
     paintMidiLearnBorder(g);
   }
 
@@ -94,7 +54,7 @@ public:
     if (mProcessor && mParamIdx >= 0
         && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) == mParamIdx)
     {
-      g.setColour(juce::Colour(0, 255, 0));
+      g.setColour(KR106Theme::bright());
       g.drawRect(0, 0, getWidth() - mExtraRight, getHeight(), 1);
     }
   }
@@ -126,7 +86,8 @@ public:
       return;
     }
     // Left click cancels MIDI learn if active, then falls through to start drag
-    if (mProcessor && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) >= 0)
+    const bool wasLearning = mProcessor && mProcessor->mMidiLearnParam.load(std::memory_order_relaxed) >= 0;
+    if (wasLearning)
     {
       mProcessor->cancelMidiLearn();
       if (mTooltip) mTooltip->hide();
@@ -141,6 +102,14 @@ public:
     setMouseCursor(juce::MouseCursor::NoCursor);
     e.source.enableUnboundedMouseMovement(true);
     if (isAppleHost()) mCursorDirty = true;
+
+    // KR-106 V2 : un clic hors de la poignee l'amene a cet endroit (l'original ne bougeait pas).
+    // Le glissement part ensuite de la. mouseDrag, sans deplacement, pose la valeur et son cran (HPF, RATE en mesure).
+    if (mParam && !wasLearning && std::abs(e.position.y - (44.5f - mAccumVal * 40.f)) > kHandleHalf)
+    {
+      mAccumVal = juce::jlimit(0.f, 1.f, (44.5f - e.position.y) / 40.f);
+      mouseDrag(e);
+    }
   }
 
   void mouseDrag(const juce::MouseEvent& e) override
@@ -196,13 +165,8 @@ public:
     if (!parent) return;
 
     mEditor = std::make_unique<juce::TextEditor>();
-    mEditor->setLookAndFeel(&getEditBoxLnF());
     mEditor->setFont(juce::FontOptions(11.f));
-    mEditor->setColour(juce::TextEditor::backgroundColourId, juce::Colour(0, 0, 0));
-    mEditor->setColour(juce::TextEditor::textColourId, juce::Colour(255, 255, 255));
-    mEditor->setColour(juce::TextEditor::outlineColourId, juce::Colour(128, 128, 128));
-    mEditor->setColour(juce::TextEditor::focusedOutlineColourId, juce::Colour(128, 128, 128));
-    mEditor->setColour(juce::TextEditor::highlightColourId, juce::Colour(80, 80, 80));
+    KR106EditBoxLook::apply(*mEditor);
     mEditor->setJustification(juce::Justification::centred);
 
     // Pre-fill with formatted value (includes units + bracket)
@@ -263,17 +227,6 @@ private:
       parent->removeChildComponent(editor.get());
   }
 
-  // --- Edit-box LookAndFeel: 1px sharp border matching tooltip ---
-  struct EditBoxLnF : juce::LookAndFeel_V4
-  {
-    void drawTextEditorOutline(juce::Graphics& g, int w, int h, juce::TextEditor&) override
-    {
-      g.setColour(juce::Colour(128, 128, 128));
-      g.drawRect(0, 0, w, h, 1);
-    }
-  };
-  static EditBoxLnF& getEditBoxLnF() { static EditBoxLnF lnf; return lnf; }
-
   // Find where the numeric portion ends (for text selection)
   static int findNumericEnd(const juce::String& text)
   {
@@ -323,8 +276,8 @@ protected:
   int mExtraRight = 0;
 
 private:
+  static constexpr float kHandleHalf = 5.f; // demi-hauteur de la poignee (8,6 px de base) et un peu de marge
   KR106Tooltip* mTooltip = nullptr;
-  juce::Image mHandleImg;
   std::unique_ptr<juce::TextEditor> mEditor;
   float mAccumVal = 0.f;
   float mLastRawDY = 0.f;
@@ -349,30 +302,17 @@ private:
 class KR106HPFSlider : public KR106Slider
 {
 public:
-  KR106HPFSlider(juce::RangedAudioParameter* param, KR106Tooltip* tip,
-                 const juce::Image& handleImg, kr106::Model* synthModel)
-    : KR106Slider(param, tip, handleImg), mSynthModel(synthModel) {}
+  KR106HPFSlider(KR106Skin& skin, juce::RangedAudioParameter* param, KR106Tooltip* tip,
+                 kr106::Model* synthModel)
+    : KR106Slider(skin, param, tip), mSynthModel(synthModel) {}
 
   void paintTickMarks(juce::Graphics& g) override
   {
-    auto bright = juce::Colour(219, 219, 219);
-    auto dim    = juce::Colour(126, 126, 126);
     if (mSynthModel && *mSynthModel == kr106::kJ6)
-    {
-      // J6: 11 tick marks (continuous slider)
-      KR106Slider::paintTickMarks(g);
-    }
+      KR106Slider::paintTickMarks(g); // J6: 11 tick marks (continuous slider)
     else
-    {
-      // J60/J106: 4 tick marks at switch positions, bright
-      float tw = 17.f + static_cast<float>(mExtraRight);
-      for (int i = 0; i < 4; i++)
-      {
-        float y = std::round(44.f - i * (40.f / 3.f));
-        g.setColour(bright);
-        g.fillRect(1.f, y, tw, 1.f);
-      }
-    }
+      for (int i = 0; i < 4; i++) // J60/J106: 4 tick marks at switch positions, bright
+        tick(g, true, 1.f, 44.f - i * (40.f / 3.f), 17.f + mExtraRight);
   }
 
   void mouseDrag(const juce::MouseEvent& e) override
@@ -414,12 +354,12 @@ private:
 class KR106ArpRateSlider : public KR106Slider
 {
 public:
-  KR106ArpRateSlider(juce::RangedAudioParameter* rateParam,
+  KR106ArpRateSlider(KR106Skin& skin, juce::RangedAudioParameter* rateParam,
                      juce::RangedAudioParameter* quantizeParam,
                      int rateParamIdx, int quantizeParamIdx,
                      KR106Tooltip* tip,
-                     const juce::Image& handleImg, bool* syncFlag)
-    : KR106Slider(rateParam, tip, handleImg),
+                     bool* syncFlag)
+    : KR106Slider(skin, rateParam, tip),
       mRateParam(rateParam), mQuantizeParam(quantizeParam),
       mRateParamIdx(rateParamIdx), mQuantizeParamIdx(quantizeParamIdx),
       mSyncFlag(syncFlag) {}
@@ -439,25 +379,11 @@ public:
 
   void paintTickMarks(juce::Graphics& g) override
   {
-    if (mSyncFlag && *mSyncFlag)
-    {
-      auto bright = juce::Colour(219, 219, 219);
-      auto dim    = juce::Colour(126, 126, 126);
-      // 9 tick marks at division positions (evenly spaced across 40px travel)
-      float tw = 17.f + static_cast<float>(mExtraRight);
-      for (int i = 0; i < kr106::kNumArpDivisions; i++)
-      {
-        float norm = static_cast<float>(i) / static_cast<float>(kr106::kNumArpDivisions - 1);
-        float y = std::round(44.f - norm * 40.f);
-        bool major = (i == 0 || i == kr106::kNumArpDivisions / 2 || i == kr106::kNumArpDivisions - 1);
-        g.setColour(major ? bright : dim);
-        g.fillRect(1.f, y, tw, 1.f);
-      }
-    }
-    else
-    {
-      KR106Slider::paintTickMarks(g);
-    }
+    if (!mSyncFlag || !*mSyncFlag) { KR106Slider::paintTickMarks(g); return; }
+    // 9 tick marks at division positions (evenly spaced across 40px travel)
+    const int last = kr106::kNumArpDivisions - 1;
+    for (int i = 0; i <= last; i++)
+      tick(g, i == 0 || i == kr106::kNumArpDivisions / 2 || i == last, 1.f, 44.f - 40.f * i / last, 17.f + mExtraRight);
   }
 
   void mouseDrag(const juce::MouseEvent& e) override
@@ -503,12 +429,12 @@ private:
 class KR106LfoRateSlider : public KR106Slider
 {
 public:
-  KR106LfoRateSlider(juce::RangedAudioParameter* rateParam,
+  KR106LfoRateSlider(KR106Skin& skin, juce::RangedAudioParameter* rateParam,
                      juce::RangedAudioParameter* quantizeParam,
                      int rateParamIdx, int quantizeParamIdx,
                      KR106Tooltip* tip,
-                     const juce::Image& handleImg, bool* syncFlag)
-    : KR106Slider(rateParam, tip, handleImg),
+                     bool* syncFlag)
+    : KR106Slider(skin, rateParam, tip),
       mRateParam(rateParam), mQuantizeParam(quantizeParam),
       mRateParamIdx(rateParamIdx), mQuantizeParamIdx(quantizeParamIdx),
       mSyncFlag(syncFlag) {}
@@ -527,36 +453,14 @@ public:
 
   void paintTickMarks(juce::Graphics& g) override
   {
-    if (mSyncFlag && *mSyncFlag)
-    {
-      auto bright = juce::Colour(219, 219, 219);
-      auto dim    = juce::Colour(126, 126, 126);
-      float rw = 17.f + static_cast<float>(mExtraRight);
-
-      // Right side: standard 11 ticks (same as base slider)
-      for (int i = 0; i <= 10; i++)
-      {
-        float y = std::round(44.f - i * 4.f);
-        g.setColour((i == 0 || i == 5 || i == 10) ? bright : dim);
-        g.fillRect(10.f, y, rw - 9.f, 1.f);
-      }
-
-      // Left side: 7 division ticks (every other from 13 divisions)
-      int last = kr106::kNumLfoDivisions - 1;
-      int mid = last / 2;
-      for (int i = 0; i <= last; i += 2)
-      {
-        float norm = static_cast<float>(i) / static_cast<float>(last);
-        float y = std::round(44.f - norm * 40.f);
-        bool major = (i == 0 || i == mid || i == last);
-        g.setColour(major ? bright : dim);
-        g.fillRect(1.f, y, 6.f, 1.f);
-      }
-    }
-    else
-    {
-      KR106Slider::paintTickMarks(g);
-    }
+    if (!mSyncFlag || !*mSyncFlag) { KR106Slider::paintTickMarks(g); return; }
+    // Right side: standard 11 ticks (same as base slider)
+    for (int i = 0; i <= 10; i++)
+      tick(g, i % 5 == 0, 10.f, 44.f - i * 4.f, 8.f + mExtraRight);
+    // Left side: 7 division ticks (every other from 13 divisions)
+    const int last = kr106::kNumLfoDivisions - 1;
+    for (int i = 0; i <= last; i += 2)
+      tick(g, i == 0 || i == last / 2 || i == last, 1.f, 44.f - 40.f * i / last, 6.f);
   }
 
   void mouseDrag(const juce::MouseEvent& e) override

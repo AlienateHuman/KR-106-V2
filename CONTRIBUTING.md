@@ -1,14 +1,17 @@
-# Contributing to Ultramaster KR-106
+# Contributing to KR-106 V2
+
+> **KR-106 V2 is a modified version of [Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106).**
+> Please report problems of the V2 here, not to the original project.
 
 Thanks for your interest in contributing! Here's how to get started.
 
 ## Reporting Bugs
 
-Use the [Bug Report](https://github.com/kayrockscreenprinting/ultramaster_kr106/issues/new?template=bug_report.yml) template. Include your OS, DAW, plugin format, and steps to reproduce.
+Use the [Bug Report](../../issues/new?template=bug_report.yml) template. Include your OS, DAW, plugin format, and steps to reproduce.
 
 ## Suggesting Features
 
-Use the [Feature Request](https://github.com/kayrockscreenprinting/ultramaster_kr106/issues/new?template=feature_request.yml) template.
+Use the [Feature Request](../../issues/new?template=feature_request.yml) template.
 
 ## Pull Requests
 

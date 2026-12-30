@@ -2,6 +2,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "BinaryData.h"
+#include "KR106Theme.h"
 
 // QWERTY keyboard shortcut diagram overlay.
 class KR106QwertyDiagram : public juce::Component
@@ -52,14 +53,11 @@ public:
     {
         int w = getWidth(), h = getHeight();
 
-        auto black    = juce::Colour(0, 0, 0);
-        auto dim      = juce::Colour(0, 128, 0);
-        auto bright   = juce::Colour(0, 255, 0);
-        auto inactive = juce::Colour(0, 80, 0);
+        const auto black = KR106Theme::bg(), dim = KR106Theme::mid(), bright = KR106Theme::bright(), inactive = KR106Theme::disabled();
 
         g.setColour(black);
         g.fillRect(0, 0, w, h);
-        g.setColour(dim);
+        g.setColour(KR106Theme::border());
         g.drawRect(0, 0, w, h, 1);
 
         auto font = juce::Font(juce::FontOptions(mTypeface)
@@ -77,7 +75,7 @@ public:
             bool active = k.action != nullptr && k.action[0] != '\0';
             bool hover = (i == mHoverIdx);
 
-            g.setColour((hover && active) ? juce::Colour(0, 60, 0) : black);
+            g.setColour((hover && active) ? KR106Theme::hoverBg() : black);
             g.fillRect(x, y, kw, kKeyH);
 
             g.setColour(active ? bright : inactive);

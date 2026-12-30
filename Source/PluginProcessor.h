@@ -51,7 +51,7 @@ public:
   juce::AudioProcessorEditor* createEditor() override;
   bool hasEditor() const override { return true; }
 
-  const juce::String getName() const override { return "KR-106"; }
+  const juce::String getName() const override { return "KR-106 V2"; }
   bool acceptsMidi() const override { return true; }
   bool producesMidi() const override { return true; }
   double getTailLengthSeconds() const override { return 0.0; }
@@ -96,7 +96,7 @@ public:
   bool mInitialDefault = true; // shows "Default" until first preset change
 
   // Preset CSV operations
-  void reloadPresetsFromFile(const juce::File& file);
+  bool reloadPresetsFromFile(const juce::File& chosen); // travaille sur une copie ; false si elle echoue
   void saveCurrentPresetToCSV(const juce::String& name);
   void renameCurrentPreset(const juce::String& name);
   void clearCurrentPreset();
@@ -152,7 +152,7 @@ private:
   // Last-applied values — compared in processBlock to detect changes
   float mLastParamValues[kNumParams] = {};
   bool mPowerOn = true;
-  bool mWasJ106Mode = true; // tracks ADSR mode for HPF/VCF remap detection
+  std::atomic<bool> mWasJ106Mode{true}; // tracks ADSR mode for HPF/VCF remap detection (also set on state restore)
 
   // Fade-in/out to prevent clicks on audio stream open/close
   static constexpr int mFadeInTotal = 64; // samples (~1.5ms at 44.1k)

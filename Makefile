@@ -10,12 +10,12 @@ build:
 	cmake --build $(BUILD_DIR) --config $(CONFIG)
 
 run: build
-	-killall "Ultramaster KR-106" 2>/dev/null; sleep 0.5
-	open "$(BUILD_DIR)/KR106_artefacts/$(CONFIG)/Standalone/Ultramaster KR-106.app"
+	-killall "KR-106 V2" 2>/dev/null; sleep 0.5
+	open "$(BUILD_DIR)/KR106_artefacts/$(CONFIG)/Standalone/KR-106 V2.app"
 
 debug: build
-	-killall "Ultramaster KR-106" 2>/dev/null; sleep 0.5
-	lldb "$(BUILD_DIR)/KR106_artefacts/$(CONFIG)/Standalone/Ultramaster KR-106.app/Contents/MacOS/Ultramaster KR-106" -- -s
+	-killall "KR-106 V2" 2>/dev/null; sleep 0.5
+	lldb "$(BUILD_DIR)/KR106_artefacts/$(CONFIG)/Standalone/KR-106 V2.app/Contents/MacOS/KR-106 V2" -- -s
 
 reaper: build
 	@echo "Restarting Reaper with fresh VST cache..."
@@ -38,7 +38,7 @@ deps:
 
 help:
 	@echo ""
-	@echo "Ultramaster KR-106"
+	@echo "KR-106 V2"
 	@echo ""
 	@echo "  make build        Build all formats (AU, VST3, LV2, Standalone)"
 	@echo "  make run          Build and launch Standalone (macOS)"
